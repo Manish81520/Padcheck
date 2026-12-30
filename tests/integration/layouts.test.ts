@@ -1,12 +1,12 @@
 import { it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import * as T from "three";
-import { layouts, identify, type Layout } from "../src/hardware/layouts";
-import { sample } from "../src/hardware/GamepadManager";
-import { stop, play } from "../src/hardware/HapticManager";
+import { layouts, identify, type Layout } from "../../src/domain/layouts";
+import { sample } from "../../src/hardware/GamepadManager";
+import { createHaptics } from "../../src/hardware/HapticManager";
 vi.stubGlobal("matchMedia", () => ({ matches: false }));
 vi.stubGlobal("document", { hidden: false });
-const { state, set, raw } = await import("../src/store/session");
+const { state, set, raw } = await import("../../src/app/session");
 const {
   connect,
   start,
@@ -18,8 +18,8 @@ const {
   preview,
   finishVibration,
   exitTest,
-} = await import("../src/store/director");
-const { bindRig } = await import("../src/components/rig");
+} = await import("../../src/app/session");
+const { bindRig } = await import("../../src/rendering/rig");
 const pad = (id: string, index = 0, n = 18) =>
   ({
     id,
@@ -43,7 +43,7 @@ beforeEach(() => {
   frame();
 });
 afterEach(() => {
-  stop();
+  exitTest();
   vi.restoreAllMocks();
 });
 it("recognizes standard device strings without treating every Sony controller as DualSense", () => {
@@ -100,16 +100,18 @@ for (const key of ["dualsense", "xbox"] as Layout[]) {
       );
       expect(g.extensionsRequired).toContain("EXT_meshopt_compression");
       const scene = new T.Group();
-      const nodes = g.nodes.map((n: any) => {
-        const o =
-          n.mesh === undefined
-            ? new T.Group()
-            : new T.Mesh(undefined, new T.MeshStandardMaterial());
-        o.name = n.name;
-        if (n.translation) o.position.fromArray(n.translation);
-        return o;
-      });
-      g.nodes.forEach((n: any, i: number) =>
+      const nodes = g.nodes.map(
+        (n: { name: string; mesh?: number; translation?: number[] }) => {
+          const o =
+            n.mesh === undefined
+              ? new T.Group()
+              : new T.Mesh(undefined, new T.MeshStandardMaterial());
+          o.name = n.name;
+          if (n.translation) o.position.fromArray(n.translation);
+          return o;
+        },
+      );
+      g.nodes.forEach((n: { children?: number[] }, i: number) =>
         n.children?.forEach((j: number) => nodes[i].add(nodes[j])),
       );
       scene.add(nodes[g.scenes[g.scene].nodes[0]]);
@@ -200,6 +202,7 @@ it("cancels the scheduled rumble when a session stops", async () => {
   const p = Object.assign(pad("Xbox"), {
     vibrationActuator: { playEffect, reset, effects: ["dual-rumble"] },
   });
+  const { play, stop } = createHaptics();
   const pending = play(p, 0, false, () => {});
   stop();
   expect(await pending).toBe(false);
@@ -207,7 +210,7 @@ it("cancels the scheduled rumble when a session stops", async () => {
   expect(playEffect).not.toHaveBeenCalled();
 });
 it("requires explicit user confirmation after successful dual rumble", async () => {
-  const { vibrate, answer, setEffect } = await import("../src/store/director");
+  const { vibrate, answer, setEffect } = await import("../../src/app/session");
   const playEffect = vi.fn(async () => "complete"),
     reset = vi.fn(async () => {});
   const p = Object.assign(pad("Xbox Wireless Controller"), {
@@ -229,5 +232,14 @@ it("requires explicit user confirmation after successful dual rumble", async () 
   finishVibration();
   frame(500);
   expect(report().summary.Vibration).toBe("Failed");
+  expect(report().tests.Feedback.data).toMatchObject({
+    "Short impact": "Failed",
+    Heartbeat: "Not tested",
+  });
+  expect(report().completion).toBe("Partial");
   expect(reset).toHaveBeenCalled();
+});
+
+it("rejects missing model anchors", () => {
+  expect(() => bindRig(new T.Group(), "dualsense")).toThrow("Invalid anchor");
 });
