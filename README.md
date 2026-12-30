@@ -4,23 +4,69 @@ Open **blender/PadCheck.blend** in Blender 5.2. The saved view is the studio pos
 
 ## Run locally
 
-With Node 22.12+ and npm, run `npm ci`, then `npm run dev -- --host 127.0.0.1`. For deployment, run `npm run build` and serve **dist** at the web root using HTTPS or localhost. Assets, measurements, sounds and the report stay local. The 3D view requires WebGL 2.
+Use Node 26.5.1 (`nvm use`) and npm 12.2.3. Run `npm ci --ignore-scripts`, then `npm run dev -- --host 127.0.0.1`. For deployment, run `npm run build` and serve **dist** at the web root using HTTPS or localhost. Assets, measurements, sounds and the report stay local. The 3D view requires WebGL 2.
 
-Choose **Try demo mode** to test the flow using Space or on-screen controls. Use Escape to exit a test. Demo input never becomes a device measurement. Audio starts muted. Reduced motion follows the operating system at launch.
+Choose **Try demo mode** to test the flow using Space or on-screen controls. Use Escape to exit a test. Demo input never becomes a device measurement. Audio starts muted. Reduced motion follows the operating system, including changes while running. Skip intro starts diagnostics immediately. If graphics fail, use the live 2D controls or retry 3D without resetting the current test.
 
 For a physical run, connect a controller and press a button to make it visible. Only standard Gamepad mappings are accepted. If several devices appear, choose one. The browser or OS may reserve Home or hide touchpad presses. Skip unavailable controls. A skipped required step prevents a whole category from passing. Disconnecting ends the current run.
 
 ## Results and limits
 
-The JSON report contains browser readings and estimates. The browser or driver may already filter the values. The app applies no dead zone to drift data. A ten-second sample yields center coordinates, mean radius, peak radius, axis standard deviations and radial standard deviation. The default attention thresholds are 0.065 mean, 0.12 peak or 0.028 axis noise. These are adjustable heuristics in src/diagnostics/analyzers.ts, not manufacturer tolerances.
+The JSON report contains browser readings and estimates. The browser or driver may already filter the values. The app applies no dead zone to drift data. A ten-second sample yields center coordinates, mean radius, peak radius, axis standard deviations and radial standard deviation. The default attention thresholds are 0.065 mean, 0.12 peak or 0.028 axis noise. The adjustable thresholds in `src/domain/analyzers.ts` are heuristics. This tool has no manufacturer certification. The running session rejects out-of-bounds values, non-monotonic sampling and interruptions over 250 ms. Drift requires 100 or more browser polls over the ten-second measurement after a settling period. Repeated polls can represent the same device sample.
 
-Stick completion requires 22 of 24 sectors at radius 0.76 or greater. Triggers must reach 0.95 and return to 0.06. Release deviation needs at least two completed cycles. Only a user response confirms a vibration test. The six patterns use standard dual rumble. No custom HID output packets, adaptive resistance or lightbar writes are sent.
+Stick completion requires 22 of 24 sectors at radius 0.76 or greater. Triggers must start released, show an intermediate value, reach 0.95 and return to 0.06 or less. Release deviation needs at least two completed cycles. Only a user response confirms a vibration test. The six patterns use standard dual rumble. No custom HID output packets, adaptive resistance or lightbar writes are sent.
+
+Version 1 JSON includes the reported device name, layout, capabilities at selection, timestamps, per-test evidence, thresholds, sample count, duration, largest observed gap and any quality issue. Sampling statistics describe the measurement window. A confirmation or unsupported step has no sampled values. Completion and outcome are separate. An incomplete category cannot pass. A failed pattern remains a failure even in a partial run. All six patterns need confirmation for a vibration pass. Retry discards evidence for the current attempt. Switching devices starts a new run. Simulations omit hardware evidence and have a separate download name.
 
 Motion is experimental and opt-in for one standard DualSense over USB using read-only WebHID. Only full 63-byte payloads for report 1 are accepted. Orientation is a relative estimate and requires physical validation. The reader decodes touch contacts and a battery code, without claiming a touch-surface test or calibrated battery percentage. Reports and feature flags follow the [Linux PlayStation driver](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c). Front proportions were checked against a [DualSense product photograph](https://www.canex.ca/fr/ps5-dualsense-controller-white-711719574293). The project contains original geometry and a custom home icon. The requested cinematic reference image was unavailable.
 
 ## Verification
 
-Use `npm test` for deterministic tests and `npm run build` for strict type checking and bundling. For Playwright, install Chromium with `npx playwright install chromium`, start the app, then run `PADCHECK_URL=http://127.0.0.1:5173 npm run qa` with the actual server address. Captures go to tests/shots. The bundled runner needs permission to launch Chromium.
+Run the same checks as CI from a clean installation.
+
+```sh
+npm run lint
+npm run format:check
+npm run typecheck
+npm run test:unit
+npm run test:integration
+npm run build
+npx playwright install chromium
+npm run qa
+npm run profile
+npm audit
+```
+
+The browser scripts launch and stop a local Vite production preview with the shared security headers in `dist/_headers`. Set `PADCHECK_CHANNEL=chrome` for an installed Chrome. Captures go to ignored `tests/shots/`. The profile uses normal motion, 1280 × 800 at device scale 2 and three Xbox/DualSense round trips. The regression suite uses reduced motion and checks downloads, retry, context loss, keyboard control and a narrow viewport. Browser fixtures and Playwright demos cannot verify motors, USB report formats or wireless behavior. See PROGRESS.md for measured results.
+
+## Code layout
+
+- `src/app` owns a session engine per instance, the store, simulated input and React startup. A single application instance supplies the UI and scene. Button and axis samples stay outside React state.
+- `src/domain` defines controller layouts, sequencing, evidence rules and report construction. `src/hardware` owns browser input, read-only HID and cancelable haptics.
+- `src/features` provides guided instructions, results and 2D recovery. `src/rendering` owns the rig, camera, studio, guides, shaders and adaptive rendering budget. `src/shared` holds audio cues and `src/styles` holds CSS.
+- `tests/unit`, `tests/integration` and `tests/e2e` separate evidence rules, simulated devices and browser flows. `blender/` contains source projects. `public/models/` holds the two compressed web assets.
+
+## Compatibility and verification
+
+| Environment | DualSense | Xbox | Evidence |
+| --- | --- | --- | --- |
+| Chrome on macOS | 3D and 2D demo | 3D and 2D demo | Local automated browser and fixture checks |
+| Edge and other Chromium browsers | Standard mapping expected | Standard mapping expected | Unverified |
+| Safari, Firefox, mobile browsers | Standard mapping if exposed | Standard mapping if exposed | Unverified. The phone viewport was emulated in Chrome |
+| USB hardware | Buttons, sticks, triggers, optional rumble and opt-in motion | Standard controls and optional rumble | Both unverified |
+| Bluetooth hardware | Standard controls and optional rumble. No motion test | Standard controls and optional rumble | Both unverified |
+
+A missing Gamepad API leaves demo mode available. Missing WebGL 2, a model error or graphics context loss selects 2D. Rumble requires a usable actuator. An explicitly empty effects list disables it. The USB chooser filters for Sony 054c/0ce6 and requires a single visible gamepad. The browser cannot prove that an HID handle and a Gamepad index represent the same physical unit. Keep other units disconnected during motion tests.
+
+## Static release and rollback
+
+1. Use a clean checkout and the verification steps above. Retain the built `dist/` directory with its revision and checksum. Serve its contents at the origin root over HTTPS, with HTTP redirected to HTTPS. No application server or environment secrets are required.
+2. Apply `public/_headers` on a host supporting that format or translate the rules into the host configuration. The global policy allows local scripts and Meshopt WebAssembly, inline styles for animated elements, and local blob images. Restrict [Gamepad](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/gamepad) and [HID](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/hid) to the same origin. See [script policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src). Revalidate HTML and unversioned GLBs. Only hashed assets receive immutable caching.
+3. Smoke-test staging in a fresh browser. Check HTTPS, response headers, correct MIME types, both GLBs, console errors, cold and warm loads, normal and reduced motion, keyboard focus, 200% zoom, a narrow display, blocked model and retry. Check report download and confirm no outbound telemetry. Reports stay in memory until downloaded and may include the browser device identifier. Review before sharing. HID access requires explicit user action and can be revoked in browser site settings.
+4. For each controller on USB and Bluetooth record OS, browser, firmware, button mapping, sticks, drift, triggers, confirmed rumble, unsupported features and reconnect behavior. Try motion permission denial and acceptance on USB DualSense. Verify switching, cancellation and clearing evidence. Record physical results separately from fixtures.
+5. After human approval, publish the complete artifact atomically. If smoke tests regress, restore the previous artifact and matching header configuration, invalidate cached HTML and model paths, then repeat the smoke test with cold and warm caches. Keep the previous hashed assets available for open tabs.
+
+Review the generated third-party notices and the [GSAP standard license](https://gsap.com/standard-license) before distribution. The Inter font carries OFL-1.1. License metadata checks do not establish legal clearance.
 
 ## Source
 
