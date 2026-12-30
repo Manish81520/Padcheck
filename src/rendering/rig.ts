@@ -37,12 +37,13 @@ function createRig(scene: T.Group, layout: Layout) {
       throw Error("Invalid light " + name);
     return (mesh.material = (mesh.material as T.MeshStandardMaterial).clone());
   });
-  // Only batch stationary, opaque trim. Movable pivots, shell shaders and
-  // emissive controls keep their original transforms and hit targets.
+  // Merge trim only within a single rigid parent. A hit on an inlay or
+  // trigger rib still bubbles up to the same independently animated control.
   const root = scene.getObjectByName("Controller_Root");
-  if (root) {
+  for (const parent of [root, dish, ...controls.map(({ ob }) => ob)]) {
+    if (!parent || parent.children.length < 2) continue;
     const groups = new Map<T.Material, T.Mesh[]>();
-    for (const o of root.children) {
+    for (const o of parent.children) {
       if (
         !(o instanceof T.Mesh) ||
         o.children.length ||
@@ -66,8 +67,8 @@ function createRig(scene: T.Group, layout: Layout) {
       const merged = mergeGeometries(parts);
       parts.forEach((g) => g.dispose());
       if (merged) {
-        root.remove(...objects);
-        root.add(new T.Mesh(merged, material));
+        parent.remove(...objects);
+        parent.add(new T.Mesh(merged, material));
       }
     }
   }

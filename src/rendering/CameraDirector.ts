@@ -4,7 +4,14 @@ import type { Rig } from "./rig";
 import { state } from "../app/session";
 const V = T.Vector3;
 export class CameraDirector {
-  path = new T.CatmullRomCurve3([new V(), new V(), new V()]);
+  private cameraStart = new V();
+  private arc = new V();
+  private offset = 0.133;
+  private offsetStart = this.offset;
+  private offsetEnd = this.offset;
+  framing = 1.11;
+  private framingStart = this.framing;
+  private framingEnd = this.framing;
   focus = new V();
   start = new V();
   end = new V();
@@ -15,14 +22,14 @@ export class CameraDirector {
   transition?: gsap.core.Tween;
   move(group: T.Group, rig: Rig, cam: T.PerspectiveCamera) {
     const { focus, stage, reduced } = state();
-    let x = 1.04,
-      y = -0.115,
+    let x = 1.1,
+      y = -0.145,
       z = -0.068,
-      d = 38;
+      d = 36.6;
     if (stage === "intro") {
-      x = 0.91;
+      x = 0.93;
       y = -0.21;
-      d = 39;
+      d = 38;
     }
     if (stage === "button") {
       x = 1.025;
@@ -30,7 +37,7 @@ export class CameraDirector {
       z = 0.09;
       d = focus < 4 ? 12 : 16;
       if ([4, 5].includes(focus)) {
-        x = 2.48;
+        x = 2.68;
         y = focus === 4 ? 0.25 : -0.25;
         d = 15;
       }
@@ -41,9 +48,9 @@ export class CameraDirector {
       x = 1.52;
       d = rig.layout === "xbox" ? 27 : 24;
     } else if (stage === "trigger") {
-      x = 3.89;
+      x = 3.61;
       y = focus === 6 ? 0.23 : -0.23;
-      d = focus < 0 ? 27 : 19;
+      d = focus < 0 ? 27 : 17.8;
     } else if (stage === "vibrate") {
       x = 1.26;
       y = 0;
@@ -68,11 +75,23 @@ export class CameraDirector {
       cam.position.set(0, 0, 45);
     }
     this.distance = d;
-    this.path = new T.CatmullRomCurve3([
-      cam.position.clone(),
-      new V(0.63, 0.35, (cam.position.z + d) * 0.505),
-      new V(0, 0, d),
-    ]);
+    this.cameraStart.copy(cam.position);
+    this.offsetStart = this.offset;
+    this.offsetEnd = stage === "result" ? 0.25 : 0.133;
+    this.framingStart = this.framing;
+    this.framingEnd = ["intro", "connect", "result"].includes(stage)
+      ? 1.11
+      : 1.37;
+    // Pull back on long traversals across the body. Keep adjacent buttons
+    // steady and start interrupted moves at the pose currently on screen.
+    const travel = this.start.distanceTo(this.end);
+    const turn = this.from.angleTo(this.to);
+    const lift = Math.min(6, travel * 0.24 + turn * 1.9);
+    this.arc.set(
+      initial ? 2.3 : (this.end.x - this.start.x) * 0.11,
+      initial ? 1 : lift * 0.16,
+      initial ? 0 : lift,
+    );
     this.transition?.kill();
     this.progress.t = 0;
     this.transition = gsap.to(this.progress, {
@@ -83,14 +102,31 @@ export class CameraDirector {
           ? 3.7
           : stage === "trigger" || stage === "vibrate"
             ? 1.65
-            : 1.06,
-      ease: "power2.inOut",
+            : Math.min(1.28, 0.78 + lift * 0.115),
+      ease: "sine.inOut",
     });
   }
-  update(cam: T.PerspectiveCamera, group: T.Group) {
+  update(
+    cam: T.PerspectiveCamera,
+    group: T.Group,
+    width: number,
+    height: number,
+  ) {
     const t = this.progress.t;
     group.quaternion.slerpQuaternions(this.from, this.to, t);
     this.focus.lerpVectors(this.start, this.end, t);
-    this.path.getPoint(t, cam.position);
+    cam.position
+      .set(0, 0, this.distance)
+      .lerp(this.cameraStart, 1 - t)
+      .addScaledVector(this.arc, 4 * t * (1 - t));
+    this.framing = T.MathUtils.lerp(this.framingStart, this.framingEnd, t);
+    this.offset = T.MathUtils.lerp(this.offsetStart, this.offsetEnd, t);
+    const y = height * this.offset;
+    if (
+      cam.view?.offsetY !== y ||
+      cam.view.width !== width ||
+      cam.view.height !== height
+    )
+      cam.setViewOffset(width, height, 0, y, width, height);
   }
 }

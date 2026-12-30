@@ -4,18 +4,12 @@ import { Guides } from "./Guides";
 import { Propagation } from "./Propagation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { Studio } from "./Studio";
 import { QualityBudget } from "./quality";
 import * as T from "three";
 import { CameraDirector } from "./CameraDirector";
 import { GoldenParticles } from "./GoldenParticles";
 import { useSession, state, raw } from "../app/session";
-import {
-  Bloom,
-  EffectComposer,
-  DepthOfField,
-} from "@react-three/postprocessing";
-import type { DepthOfFieldEffect } from "postprocessing";
+import { Bloom, EffectComposer } from "@react-three/postprocessing";
 const damp = T.MathUtils.damp;
 export function Controller({
   tap,
@@ -42,22 +36,9 @@ export function Controller({
   const director = useMemo(() => new CameraDirector(), []);
   const serial = useSession((s) => s.serial),
     reduced = useSession((s) => s.reduced);
-  const dof = useRef<DepthOfFieldEffect>(null!);
   const [quality, adjust] = useState(2);
   const fx = useMemo(() => ({ clock: 0, reveal: 0 }), []);
-  const active = useSession((s) => s.stage === "button" && s.focus < 4);
   const perf = useMemo(() => new QualityBudget(), []);
-  const result = useSession((s) => s.stage === "result");
-  useEffect(() => {
-    (camera as T.PerspectiveCamera).setViewOffset(
-      size.width,
-      size.height,
-      0,
-      size.height * (result ? 0.25 : 0.133),
-      size.width,
-      size.height,
-    );
-  }, [size, camera, result]);
   useEffect(
     () => setDpr(Math.min(window.devicePixelRatio, [0.8, 1, 1.5][quality])),
     [quality, setDpr, size.width],
@@ -70,7 +51,7 @@ export function Controller({
   }, [serial, reduced, rig]);
   const ready = useRef({ onReady, onFailure });
   ready.current = { onReady, onFailure };
-  const compiled = useRef<"waiting" | "draw" | "ready">("waiting");
+  const compiled = useRef<"waiting" | "draw" | "ready" | "live">("waiting");
   useEffect(() => {
     let active = true;
     compiled.current = "waiting";
@@ -91,7 +72,7 @@ export function Controller({
     // The previous render submitted the model and its textures to this context.
     if (compiled.current === "draw") compiled.current = "ready";
     else if (compiled.current === "ready" && !gl.getContext().isContextLost()) {
-      compiled.current = "waiting";
+      compiled.current = "live";
       ready.current.onReady();
     }
     const dt = Math.min(0.06, delta),
@@ -102,15 +83,12 @@ export function Controller({
     const time = fx.clock,
       p = director.progress.t;
     fx.reveal = s.stage === "intro" && !reduced ? Math.min(1, time * 0.43) : 1;
-    director.update(cam, group.current);
+    director.update(cam, group.current, size.width, size.height);
     const f = director.focus;
     scene.position.copy(f).multiplyScalar(-1);
     const fly = s.stage === "connect" || s.stage === "intro";
     const turn = s.stage === "motion";
-    const scale = Math.min(
-      1,
-      cam.aspect * (fly || s.stage === "result" ? 1.11 : 1.37),
-    );
+    const scale = Math.min(1, cam.aspect * director.framing);
     swing.current.scale.setScalar(scale);
     swing.current.rotation.x = damp(
       swing.current.rotation.x,
@@ -184,18 +162,22 @@ export function Controller({
       0.95 - pulse * 1.3,
     );
     const light = spot.current;
-    light.position.set(fly ? Math.sin(time * 0.8) * 9 : 0, 3, fly ? 0 : 0.2);
+    light.position.set(
+      fly ? Math.sin(time * 0.8) * 9 : 0,
+      fly ? 4.8 : 3,
+      fly ? -2 : 0.2,
+    );
     light.intensity =
-      (fly ? 28 : show ? breathe * 4 : 0) +
+      (fly ? 7 : show ? breathe * 2.6 : 0) +
       Math.max(0, 1 - pulse * 1.6) * 32 +
       raw.beat * 22;
-    if (dof.current?.target) dof.current.target.set(0, 0, 0.32 * scale);
+    // Ignore the initial upload and shader compilation when measuring playback.
+    if (compiled.current !== "live") return;
     const next = perf.sample(delta, document.hidden);
     if (next !== quality) adjust(next);
   });
   return (
     <>
-      <Studio />
       <group ref={swing}>
         <group ref={group}>
           <primitive
@@ -232,24 +214,13 @@ export function Controller({
       </group>
       <GoldenParticles fx={fx} quality={quality} />
       {size.width > 700 && quality === 2 && (
-        <EffectComposer multisampling={2}>
+        <EffectComposer multisampling={window.devicePixelRatio > 1 ? 2 : 4}>
           <Bloom
             mipmapBlur
-            intensity={0.41}
+            intensity={0.38}
             luminanceThreshold={0.88}
             radius={0.55}
           />
-          {active && !reduced ? (
-            <DepthOfField
-              ref={dof}
-              target={[0, 0, 1.4]}
-              focalLength={0.009}
-              bokehScale={1.65}
-              height={360}
-            />
-          ) : (
-            <></>
-          )}
         </EffectComposer>
       )}
     </>

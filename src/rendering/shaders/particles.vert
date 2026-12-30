@@ -18,12 +18,12 @@ void main(){
  y=mix(y, j*.8+.14+.047*sin(6.*x+t*1.1+u*3.),dust);
  y+=.025*sin(8.*u+t*3.+n*5.)*dust;
  z+=dust*.19;
- float size=.95+pow(k,7.)*2.7;
+ float size=1.02+pow(k,7.)*2.85;
  float br=(.17+k*.88)*(.65+.35*sin(time*1.4+u*93.+n*31.));
  br*=mix(1.,.67,dust)*mix(1.,.1,smoothstep(.28,.79,abs(y-.13)));
- br*=mix(1.,.24,drift);
+ br*=mix(1.,.34,drift);
  vec2 p=vec2(x,y);
- if(mode>0.){
+ if(mode>.001){
     vec2 endP=vec2(dir*.265/aspect*1.72,-.02)+vec2(sin(u*127.+time*.39),cos(u*127.+time*.39))*vec2(.3/aspect,.32)*(.53+.48*k+beat*.38);
     endP.y+=.09*sin(time*mode+j*23.);
     if(mode>1.5 && mode<2.5)endP.y-=.46*fract(u*12.+time*.58);
@@ -34,7 +34,7 @@ void main(){
     p=mix(p,endP,min(1.,mode)*.84);br*=1.+beat*2.;
  }
  p=mix(vec2(0.,.14),p,smoothstep(.01,.86,show));
- float first=1.-step(.5,seed.z*30000.);
+ float first=gl_VertexID==0 ? 1. : 0.;
  halo=pow(k,18.);
  gl_Position=vec4(p,.995-z*.002,1.);
  gl_PointSize=px*(size+halo*4.+(1.-show)*first*29.);

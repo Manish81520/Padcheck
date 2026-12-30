@@ -1,3 +1,4 @@
+import { Studio } from "./Studio";
 import { Canvas } from "@react-three/fiber";
 import type { Group } from "three";
 import { Controller } from "./Controller";
@@ -66,6 +67,7 @@ export default function Scene({ layout, onError, onProgress }: Props) {
         camera={{ position: [0, 0, 40], near: 0.2, far: 120, fov: 31 }}
         gl={{ antialias: true, alpha: true }}
       >
+        <Studio />
         {scene && (
           <Controller
             layout={layout}
