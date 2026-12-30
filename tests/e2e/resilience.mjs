@@ -49,7 +49,9 @@ await runBrowser(async (browser, url) => {
   );
   await page.unroute(model);
   await button("Retry 3D").click();
-  await page.locator(".display-status").waitFor({ state: "detached" });
+  await page
+    .locator(".display-status, .loading-scene")
+    .waitFor({ state: "detached" });
   await page
     .locator("canvas")
     .evaluate((canvas) =>

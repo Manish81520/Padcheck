@@ -18,7 +18,9 @@ await runBrowser(async (browser, url) => {
     await page.goto(url);
     await btn("Try demo mode").waitFor();
     if (xbox) await btn("Xbox").click();
-    await page.locator(".display-status").waitFor({ state: "detached" });
+    await page
+      .locator(".display-status, .loading-scene")
+      .waitFor({ state: "detached" });
     await page.locator("canvas").waitFor();
     await page.waitForTimeout(350);
     await shot("connect");
@@ -78,6 +80,7 @@ await runBrowser(async (browser, url) => {
     const download = page.waitForEvent("download");
     await btn("Download report ↓").click();
     const file = await download;
+    assert.equal(file.suggestedFilename(), "Gamepad-X-Ray-demo.json");
     const report = JSON.parse(
       await (
         await file.createReadStream()

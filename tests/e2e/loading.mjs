@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { runBrowser } from "./launch.mjs";
+await runBrowser(async (browser, url) => {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+  });
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const count = { dualsense: 0, xbox: 0 };
+  const gates = {
+    dualsense: Promise.withResolvers(),
+    xbox: Promise.withResolvers(),
+  };
+  await page.route("**/models/*.glb", async (route) => {
+    const name = route.request().url().split("/").at(-1).split(".")[0];
+    count[name]++;
+    await gates[name].promise;
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const decode = window.createImageBitmap.bind(window);
+    const held = Promise.withResolvers();
+    window.finishDecode = held.resolve;
+    window.createImageBitmap = async (...args) => {
+      await held.promise;
+      if (window.broken) throw Error("Texture fixture");
+      return decode(...args);
+    };
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const meter = page.getByRole("progressbar");
+  const shot = (name) =>
+    page.screenshot({ path: "tests/shots/load-" + name + ".png" });
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.getByRole("status").filter({ hasText: "Loading model" }).waitFor();
+  await page.waitForTimeout(420);
+  assert.match(await page.title(), /^Gamepad X-Ray /);
+  assert.equal(await page.locator(".brand").innerText(), "");
+  await page.getByRole("img", { name: "Gamepad X-Ray" }).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const selector of [
+    ".load-title",
+    ".load-caption",
+    ".load-center button",
+  ]) {
+    const font = await page
+      .locator(selector)
+      .evaluate((el) => getComputedStyle(el).fontFamily);
+    assert.match(font, /Exo 2 Variable/);
+  }
+  const icon = await page.locator('link[rel="icon"]').getAttribute("href");
+  for (const selector of [".brand img", ".load-emblem img"]) {
+    const logo = page.locator(selector);
+    assert.equal(await logo.getAttribute("src"), icon);
+    await logo.evaluate((image) => image.decode());
+  }
+  await shot("desktop");
+  assert.equal(await meter.getAttribute("aria-valuenow"), "1");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(250);
+  await shot("mobile");
+  gates.dualsense.resolve();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Decoding textures" })
+    .waitFor();
+  assert.equal(await meter.getAttribute("aria-valuenow"), "2");
+  assert.equal(await page.locator(".world.lit").count(), 0);
+  await page.evaluate(() => window.finishDecode());
+  await page.locator(".world.lit").waitFor();
+  await page.waitForTimeout(1100);
+  await shot("reveal");
+  await button("Xbox").click();
+  await page.getByRole("status").filter({ hasText: "Loading model" }).waitFor();
+  await page.waitForTimeout(250);
+  await shot("xbox");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(
+    await page
+      .locator(".loading-scene")
+      .evaluate((el) => el.getAnimations({ subtree: true }).length),
+    0,
+  );
+  await button("PS5 DualSense").click();
+  await button("Xbox").click();
+  gates.xbox.resolve();
+  await page.locator(".loading-scene").waitFor({ state: "detached" });
+  await button("PS5 DualSense").click();
+  await page.waitForTimeout(350);
+  await button("Xbox").click();
+  await page.waitForTimeout(350);
+  assert.deepEqual(count, { dualsense: 1, xbox: 1 });
+  assert.deepEqual(errors, []);
+  assert.equal(await page.locator(".flatpad").count(), 0);
+  await page
+    .locator(".world canvas")
+    .evaluate((canvas) =>
+      canvas
+        .getContext("webgl2")
+        .getExtension("WEBGL_lose_context")
+        .loseContext(),
+    );
+  await page.getByText(/Graphics connection lost/).waitFor();
+  await button("Retry 3D").click();
+  await page
+    .locator(".loading-scene,.display-status")
+    .waitFor({ state: "detached" });
+  assert.deepEqual(count, { dualsense: 1, xbox: 1 });
+  await page.addInitScript(() => {
+    window.broken = true;
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.evaluate(() => window.finishDecode());
+  await page.getByText(/3D model unavailable/).waitFor();
+  assert.equal(await page.locator(".flatpad").count(), 1);
+  await page.evaluate(() => (window.broken = false));
+  await button("Retry 3D").click();
+  await page
+    .locator(".loading-scene,.display-status")
+    .waitFor({ state: "detached" });
+  assert.equal(await page.locator(".world canvas").count(), 1);
+  assert.deepEqual(errors, []);
+  console.log("PASS texture failure and retry");
+  console.log(
+    "PASS model transfer, delayed texture decode, intro, reduced motion and cached switches",
+  );
+});

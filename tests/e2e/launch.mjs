@@ -9,7 +9,10 @@ export async function runBrowser(test) {
     .split("\n")
     .slice(1);
   const headers = Object.fromEntries(
-    lines.map((line) => line.trim().split(": ")),
+    lines.map((line) => {
+      const colon = line.indexOf(":");
+      return [line.slice(0, colon).trim(), line.slice(colon + 1).trim()];
+    }),
   );
   const server = await preview({
     preview: { headers, host: "127.0.0.1", port: 0, open: false },

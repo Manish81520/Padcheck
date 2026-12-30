@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "qa": "node tests/e2e/browser.mjs && node tests/e2e/resilience.mjs",
+    "qa": "node tests/e2e/browser.mjs && node tests/e2e/resilience.mjs && node tests/e2e/loading.mjs",
     "pack:models": "node scripts/pack.mjs",
     "lint": "eslint src tests scripts eslint.config.mjs vite.config.mjs",
     "format": "prettier --write src tests scripts index.html package.json tsconfig.json eslint.config.mjs vite.config.mjs .github/workflows",
