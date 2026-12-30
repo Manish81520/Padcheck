@@ -56,6 +56,16 @@ describe("measurement evidence", () => {
     session.skip();
     expect(session.report().summary["Stick drift"]).toBe("Inconclusive");
   });
+  it("completes demo drift without relying on headless frame counts", () => {
+    const { session, frame } = fixture();
+    session.start();
+    for (let i = 0; i < 18; i++) session.skip();
+    frame(1500);
+    frame(10050);
+    frame(321);
+    expect(session.state().stage).toBe("trigger");
+    expect(session.report().tests).toEqual({});
+  });
   it("isolates engines, resets device metadata and keeps demos evidence-free", () => {
     const { session, frame, pad } = fixture();
     frame();

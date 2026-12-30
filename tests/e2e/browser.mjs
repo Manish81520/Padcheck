@@ -36,11 +36,13 @@ await runBrowser(async (browser, url) => {
     }
     for (let i = 0; i < 2; i++) {
       await shot("stick" + i);
-      const before = await heading();
       await btn("Preview movement").click();
       await page
-        .getByRole("heading", { name: before, exact: true })
-        .waitFor({ state: "detached" });
+        .getByRole("heading", {
+          name: i ? "Release both sticks." : "Rotate the right stick slowly.",
+          exact: true,
+        })
+        .waitFor();
     }
     await shot("drift");
     for (let i = 0; i < 3; i++) {
