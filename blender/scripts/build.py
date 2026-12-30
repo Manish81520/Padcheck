@@ -57,18 +57,19 @@ for s,side in [(-1,'Left'),(1,'Right')]:
     # shoulders, separate hinge roots
     plate('Bumper_'+('L1' if s<0 else 'R1'),rr(2.32,.93,.38,.91),1.03,.199,glass,(4.615*s,4.205,.45)).rotation_euler.z=-.11*s
     tr=obj('Trigger_'+('L2' if s<0 else 'R2'),None,root,(4.65*s,4.09,-.14))
-    loft('Lever '+side,[[(x,dy+y,z)for x,y in rr(w,h,min(h*.42,.38))] for z,dy,w,h in [(.02,0,1.93,.86),(-.02,.04,2.05,1.16),(-.28,.06,2.22,1.24),(-1.25,.1,2.25,1.04),(-1.94,.4,2.04,.79),(-2.19,.59,1.93,.6),(-2.24,.6,1.76,.48)]],rear,tr,sub=2)
-    line('Shoulder trim',[(x,dy,-.42)for x,dy in [(-.87,.629),(0,.678),(.87,.629)]],.019,gold,tr)
+    lever=loft('Lever '+side,[[(x,dy+y,z)for x,y in rr(w,h,min(h*.42,.38),steps=4)] for z,dy,w,h in [(.02,0,1.93,.86),(-.02,.04,2.05,1.16),(-.28,.06,2.22,1.24),(-1.25,.1,2.25,1.04),(-1.94,.4,2.04,.79),(-2.19,.59,1.93,.6),(-2.24,.6,1.76,.48)]],rear,tr,sub=2)
+    rail=surface_curve(lever,[(x/10,0,-.42) for x in range(-9,10)],1,.004)
+    line('Shoulder trim',rail,.018,gold,tr)
     make_stick(s*2.51,-.716,side)
 for k,label in enumerate(['Circle','Triangle','Square','Cross']):
     a=k*pi/2;x,y=4.93+1.46*cos(a),1.656+1.46*sin(a)
     spin('Socket '+label,[(.69,1.17),(.685,1.25),(.652,1.278),(.625,1.272),(.599,1.25)],black,(x,y,0))
     ring('Seat '+label,.65,.015,rim,(x,y,1.269))
-    o=spin('Button_'+label,[(.56,-.12),(.59,.02),(.585,.264),(.569,.308),(.54,.338),(.488,.353),(.35,.363),(.16,.367),(.018,.368)],glass,(x,y,1.238))
-    ring('Edge gilding',.58,.012,gold,(0,0,.233),o)
+    o=spin('Button_'+label,[(.56,-.12),(.59,.02),(.59,.225),(.585,.265),(.569,.308),(.54,.338),(.51,.349),(.488,.353),(.35,.363),(.16,.367),(.018,.368)],glass,(x,y,1.238))
+    ring('Edge gilding',.588,.012,gold,(0,0,.233),o)
     if k==0:ring('Circle inlay',.325,.036,ink,(0,0,.372),o)
     if k==1:line('Triangle inlay',[(0,.357,.373),(-.348,-.245,.372),(.348,-.245,.372)],.038,ink,o,True)
-    if k==2:line('Square inlay',[(x,y,.37)for x,y in rr(.539,.539,.025)],.035,ink,o,True)
+    if k==2:line('Square inlay',[(x,y,.37)for x,y in rr(.539,.539,.05)],.035,ink,o,True)
     if k==3:
         for t in [-1,1]:line('Cross inlay',[(-.251,-.251*t,.371),(.251,.251*t,.371)],.041,ink,o)
     direction=['Right','Up','Left','Down'][k];x=-4.93+.907*cos(a);y=1.656+.907*sin(a)
@@ -79,7 +80,7 @@ for k,label in enumerate(['Circle','Triangle','Square','Cross']):
 for j in range(5):
     for i in range(9-abs(2-j)):
         x=(i-(8-abs(2-j))/2)*.228;y=.627-j*.171
-        spin('Acoustic vent',[(.065,-.006),(.065,.006),(.061,.014),(.051,.019),(.045,.006)],black,(x,y,1.122),n=16)
+        spin('Acoustic vent',[(.065,-.006),(.065,.006),(.061,.014),(.051,.019),(.045,.006)],black,(x,y,1.122),n=12)
 home=spin('Button_Home',[(.483,-.04),(.48,.049),(.443,.106),(.365,.133)],glass,(0,-.78,1.14))
 ring('Home rim',.464,.018,gold,(0,0,.082),home)
 line('Home crest',[(-.222,.074,.145),(0,.245,.145),(.222,.074,.145),(.222,-.163,.145),(.072,-.163,.145),(.072,-.02,.145),(-.072,-.02,.145),(-.072,-.163,.145),(-.222,-.163,.145)],.023,ink,home,True)

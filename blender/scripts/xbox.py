@@ -26,7 +26,7 @@ for x,bot,top,z,low,curl in [(-x,*p) for x,*p in profiles[:0:-1]]+profiles:
         return (x,y,seam+(roof-seam)*h if h>0 else seam+(seam-floor)*h)
     front.append([point(t,h) for t,h in [(0,0),(0,.45),(.018,.75),(.051,.97),(.11,1),(.24,1),(.44,1),(.71,1),(.85,1),(.925,.995),(.978,.92),(1,.64),(1,0),(.995,-.012),(.93,-.012),(.07,-.012),(.005,-.012)]])
     back.append([point(t,h) for t,h in [(0,-.04),(.01,-.55),(.05,-.89),(.14,-1),(.41,-1),(.65,-1),(.9,-1),(.98,-.86),(1,-.46),(1,-.04),(.992,-.02),(.92,-.02),(.08,-.02),(.008,-.02)]])
-loft('Shell_Front',front,shell,sub=2)
+faceplate=loft('Shell_Front',front,shell,sub=2)
 loft('Shell_Rear',back,rear,sub=2)
 plate('Battery door',rr(5.76,3.19,.38),.29,.135,core,(0,1.85,-1.47))
 plate('Release catch',rr(1.27,.39,.145),.12,.05,rim,(0,.62,-1.633))
@@ -39,13 +39,19 @@ for s,side in [(-1,'Left'),(1,'Right')]:
     b=plate('Bumper_'+l+'B',[(s*x,y) for x,y in [(-1.83,.36),(-1.72,-.03),(.31,-.75),(1.31,-.62),(1.47,-.34),(1.19,.28),(.91,.49),(-1.5,.61)]],1.28,.195,glass,(s*4.24,4.35,.625))
     line('Bumper edge',[(s*x,y,.64)for x,y in [(-1.43,-.082),(.29,-.65),(.98,-.574)]],.018,gold,b)
     tr=obj('Trigger_'+l+'T',None,root,(4.49*s,4.08,-.079))
-    loft('Sculpted lever '+l,[[(x+s*(.01-z*.14),dy+y,z)for x,y in rr(w,h,h*.39,.93)]for z,dy,w,h in [(.02,.12,2.51,1.15),(-.04,.12,2.68,1.36),(-.33,.17,2.81,1.46),(-1.26,.18,2.38,1.33),(-2,.38,2.08,1.02),(-2.38,.6,1.75,.74),(-2.49,.61,1.56,.63)]],rear,tr,sub=2)
+    lever=loft('Sculpted lever '+l,[[(x+s*(.01-z*.14),dy+y,z)for x,y in rr(w,h,h*.39,.93,steps=4)]for z,dy,w,h in [(.02,.12,2.51,1.15),(-.04,.12,2.68,1.36),(-.33,.17,2.81,1.46),(-1.26,.18,2.38,1.33),(-2,.38,2.08,1.02),(-2.38,.6,1.75,.74),(-2.49,.61,1.56,.63)]],rear,tr,sub=2)
     for i in range(6):
         z=-.62-i*.17
-        line('Trigger tread',[(s*.15+x,.867+.016*cos(x*3),z)for x in [-.61,-.32,0,.32,.61]],.018,rim,tr)
+        rib=surface_curve(lever,[(s*(.01-z*.14)+x*.1,0,z) for x in range(-6,7)],1,.006)
+        line('Trigger tread',rib,.018,rim,tr)
     # Face-plate parting line curls into the bottom of the handles.
-    guides=[(5.81,3.21,1.107),(6.21,1.79,1.105),(6.54,.22,1.014),(6.79,-1.26,.817),(6.86,-2.42,.578),(6.81,-3.49,.21),(6.58,-4.37,-.23),(6.32,-4.80,-.49)]
-    line('Grip seam',[(s*x,y,z) for x,y,z in guides],.026,core)
+    guides=[(5.81,3.21),(6.21,1.79),(6.54,.22),(6.79,-1.26),(6.86,-2.42),(6.81,-3.49),(6.58,-4.37),(6.32,-4.80)]
+    path=[]
+    for a,b in zip(guides,guides[1:]):
+        for j in range(10):
+            x,y=Vector(a).lerp(Vector(b),j/10)
+            path.append((s*x,y,0))
+    line('Grip seam',surface_curve(faceplate,path,2,-.004),.018,black)
     make_stick(*((-4.23,1.495) if s<0 else (2.38,-1.23)),side)
     o=spin('Button_'+('View' if s<0 else 'Menu'),[(.407,-.08),(.419,.045),(.396,.144),(.337,.178)],glass,(s*1.405,1.42,1.156))
     ring('Menu collar',.435,.024,rim,(s*1.405,1.42,1.185))
@@ -75,7 +81,7 @@ for k,label in enumerate('BYXA'):
     height=1.15 if k!=0 else 1.106
     spin('Socket '+label,[(.682,-.106),(.692,.018),(.67,.064),(.61,.067)],black,(x,y,height))
     ring('Gilded seat '+label,.658,.017,gold,(x,y,height+.059))
-    cap=spin('Button_'+label,[(.59,-.111),(.596,.16),(.585,.285),(.552,.34),(.461,.396),(.307,.433),(.161,.45),(.04,.456)],glass,(x,y,height))
+    cap=spin('Button_'+label,[(.59,-.111),(.596,.16),(.593,.235),(.585,.285),(.572,.315),(.552,.34),(.513,.37),(.461,.396),(.307,.433),(.161,.45),(.04,.456)],glass,(x,y,height))
     for path in glyphs[label]:
         curve=[]
         for a,b in zip(path,path[1:]):
@@ -92,10 +98,10 @@ for k,side in enumerate(['Right','Up','Left','Down']):
     def project(r,w,z):return (r*cos(a)-w*sin(a),r*sin(a)+w*cos(a),z)
     for diagonal in [False,True]:
         if diagonal:a+=pi/4
-        shape=[(.015,-.006),(.015,.006),(1.284,.532),(1.284,-.532)]
-        rows=[[project(r,w,z+.171*r+(.082*r if diagonal else 0)) for r,w in shape] for z in [-.21,.015]]
+        shape=[(.052,-.021),(.052,.021),(1.254,.518),(1.284,.479),(1.284,-.479),(1.254,-.518)]
+        rows=[[project(r,w,z+.171*r+(.052*r if diagonal else 0)) for r,w in shape] for z in [-.21,.015]]
         objname='Facet' if diagonal else 'DPad_'+side
-        cap=loft(objname,rows,rim if diagonal else core,dish,(0,0,0),.021)
+        cap=loft(objname,rows,rim if diagonal else core,dish,(0,0,0),.016)
         if not diagonal:line('DPad notch',[project(1.037,t,.204) for t in [-.131,.131]],.022,ink,cap)
 for m,w,h,y in [(rim,1.22,.522,4.49),(black,1.094,.395,4.526),(gold,.79,.087,4.54)]:
     plate('USB-C',rr(w,h,h*.47),.072,.021,m,(0,y,-.25)).rotation_euler.x=pi/2
