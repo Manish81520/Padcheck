@@ -5,9 +5,6 @@ import { Propagation } from "./Propagation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { Studio } from "./Studio";
-import { useLoader } from "@react-three/fiber";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { QualityBudget } from "./quality";
 import * as T from "three";
 import { CameraDirector } from "./CameraDirector";
@@ -22,21 +19,21 @@ import type { DepthOfFieldEffect } from "postprocessing";
 const damp = T.MathUtils.damp;
 export function Controller({
   tap,
+  scene,
+  layout,
   onReady,
+  onFailure,
 }: {
-  onReady: (layout: Layout) => void;
+  layout: Layout;
+  scene: T.Group;
+  onReady: () => void;
+  onFailure: () => void;
   tap: (id: number) => void;
 }) {
-  const layout = useSession((s) => s.layout);
-  const { scene } = useLoader(
-    GLTFLoader,
-    "/models/" + layout + ".glb",
-    (loader) => loader.setMeshoptDecoder(MeshoptDecoder),
-  );
   const { names } = layouts[layout];
   const rig = bindRig(scene, layout);
   const { leds } = rig;
-  const { gl, camera, size, setDpr } = useThree();
+  const { gl, camera, size, setDpr, scene: glScene } = useThree();
   const group = useRef<T.Group>(null!),
     swing = useRef<T.Group>(null!),
     spot = useRef<T.PointLight>(null!),
@@ -71,23 +68,32 @@ export function Controller({
       director.transition?.kill();
     };
   }, [serial, reduced, rig]);
-  const ready = useRef(onReady);
-  ready.current = onReady;
+  const ready = useRef({ onReady, onFailure });
+  ready.current = { onReady, onFailure };
+  const compiled = useRef<"waiting" | "draw" | "ready">("waiting");
   useEffect(() => {
     let active = true;
-    gl.compileAsync(scene, camera).then(
+    compiled.current = "waiting";
+    gl.compileAsync(scene, camera, glScene).then(
       () => {
-        if (active) ready.current(layout);
+        if (active) compiled.current = "draw";
       },
       () => {
-        if (active && !gl.getContext().isContextLost()) ready.current(layout);
+        if (active) ready.current.onFailure();
       },
     );
     return () => {
       active = false;
+      compiled.current = "waiting";
     };
-  }, [scene, camera, gl, layout]);
+  }, [scene, glScene, camera, gl]);
   useFrame(({ pointer }, delta) => {
+    // The previous render submitted the model and its textures to this context.
+    if (compiled.current === "draw") compiled.current = "ready";
+    else if (compiled.current === "ready" && !gl.getContext().isContextLost()) {
+      compiled.current = "waiting";
+      ready.current.onReady();
+    }
     const dt = Math.min(0.06, delta),
       s = state(),
       cam = camera as T.PerspectiveCamera;

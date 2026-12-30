@@ -14,7 +14,9 @@ export function Results() {
       new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }),
     );
     a.href = url;
-    a.download = r.simulated ? "PadCheck-demo.json" : "PadCheck-report.json";
+    a.download = r.simulated
+      ? "Gamepad-X-Ray-demo.json"
+      : "Gamepad-X-Ray-report.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

@@ -1,8 +1,9 @@
+import { Mark } from "../shared/Mark";
 import { createRoot } from "react-dom/client";
 import { useEffect } from "react";
 import { Display } from "../features/Display";
 import { useSession, set } from "./session";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/exo-2";
 import "../styles/app.css";
 import { run, connect } from "./session";
 import { audio } from "../shared/cues";
@@ -38,20 +39,7 @@ function App() {
       <Display />
       <header>
         <div className="brand">
-          <svg
-            width="33"
-            height="33"
-            viewBox="0 0 32 32"
-            fill="none"
-            stroke="#f7d794"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M4 27V13a9 9 0 1 1 9 9h-2" />
-            <path d="m11 13 5 5L29 5" />
-          </svg>
-          PadCheck
+          <Mark alt="Gamepad X-Ray" />
         </div>
         <div className="tools">
           <button

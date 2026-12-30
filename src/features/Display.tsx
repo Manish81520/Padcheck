@@ -8,8 +8,10 @@ import {
   type ReactNode,
 } from "react";
 import { layouts } from "../domain/layouts";
+import { Loading } from "./Loading";
+import type { LoadingStep } from "../rendering/models";
 import { raw, set, state, tap, useSession } from "../app/session";
-const Scene = lazy(() => import("../rendering/Scene"));
+const createScene = () => lazy(() => import("../rendering/Scene"));
 class SceneBoundary extends Component<{
   children: ReactNode;
   onError: () => void;
@@ -117,18 +119,44 @@ function FlatPad() {
 export function Display() {
   const { layout, ready, stage } = useSession();
   const [attempt, retry] = useState(0);
+  const [Scene, setScene] = useState(createScene);
   const [error, fail] = useState(() =>
     window.WebGL2RenderingContext ? "" : "WebGL 2 unavailable.",
   );
-  const [loading, load] = useState(true);
+  const [status, update] = useState<{
+    layout: typeof layout;
+    step: LoadingStep;
+  }>({ layout, step: { stage: 0 } });
+  const shown = useRef(new Set<typeof layout>());
+  const step: LoadingStep =
+    status.layout === layout ? status.step : { stage: 0 };
+  const loading = step.stage !== 4;
+  function progress(next: LoadingStep) {
+    if (state().layout !== layout) return;
+    if (next.stage === 4) set({ ready: true });
+    update({ layout, step: next });
+  }
   useEffect(() => {
-    if (error || !loading) return;
-    const timer = setTimeout(() => fail("3D loading timed out."), 12000);
-    return () => clearTimeout(timer);
-  }, [layout, error, loading, attempt]);
-  useEffect(() => {
-    if (error) set({ ready: true });
-  }, [error]);
+    if (error) {
+      set({ ready: true });
+      return;
+    }
+    if (!loading) {
+      shown.current.add(layout);
+      return;
+    }
+    if (step.stage === 0 || step.stage === 3) {
+      const timer = setTimeout(() => fail("3D loading timed out."), 12000);
+      return () => clearTimeout(timer);
+    }
+  }, [layout, error, loading, step.stage, attempt]);
+  function retryScene() {
+    shown.current.delete(layout);
+    update({ layout, step: { stage: 0 } });
+    setScene(createScene());
+    fail("");
+    retry((i) => i + 1);
+  }
   return (
     <>
       <div className={"world " + (ready ? "lit" : "")}>
@@ -141,44 +169,31 @@ export function Display() {
           >
             <Suspense fallback={null}>
               <Scene
-                attempt={attempt}
-                onLoss={() => fail("Graphics connection lost.")}
-                onReady={(name) => {
-                  if (state().layout === name) {
-                    load(false);
-                    set({ ready: true });
-                  }
+                layout={layout}
+                onError={(message) => {
+                  if (state().layout === layout) fail(message);
                 }}
-                onLoad={() => load(true)}
-                onUnsupported={() => fail("WebGL 2 unavailable.")}
+                onProgress={progress}
               />
             </Suspense>
           </SceneBoundary>
         )}
       </div>
-      {(error || loading) && (
+      {error ? (
         <div
           className={"display-status " + (stage === "intro" ? "opening" : "")}
         >
-          <span role="status">
-            {error
-              ? error + " Using 2D."
-              : "Loading " + layouts[layout].title + "…"}
-          </span>
-          {error ? (
-            <button
-              onClick={() => {
-                load(true);
-                fail("");
-                retry((i) => i + 1);
-              }}
-            >
-              Retry 3D
-            </button>
-          ) : (
-            <button onClick={() => fail("2D selected.")}>Use 2D</button>
-          )}
+          <span role="status">{error} Using 2D.</span>
+          <button onClick={retryScene}>Retry 3D</button>
         </div>
+      ) : (
+        <Loading
+          key={layout + attempt}
+          layout={layout}
+          step={step}
+          cached={shown.current.has(layout)}
+          onFallback={() => fail("2D selected.")}
+        />
       )}
     </>
   );

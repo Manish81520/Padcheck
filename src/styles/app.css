@@ -2,9 +2,9 @@
   box-sizing: border-box;
 }
 :root {
-  font-family: "Inter Variable", sans-serif;
+  font-family: "Exo 2 Variable", sans-serif;
   color: #f5f1e8;
-  font-weight: 350;
+  font-weight: 400;
   background: #030303;
   color-scheme: dark;
 }
@@ -33,10 +33,10 @@ main {
 }
 @keyframes reveal {
   0% {
-    opacity: 0;
+    opacity: 0.12;
   }
   40% {
-    opacity: 0.26;
+    opacity: 0.52;
   }
   100% {
     opacity: 1;
@@ -56,12 +56,6 @@ header {
   right: 4.1vw;
   justify-content: space-between;
   pointer-events: none;
-}
-.brand {
-  gap: 9px;
-  font-weight: 480;
-  font-size: 21px;
-  letter-spacing: -0.7px;
 }
 .tools {
   gap: 9px;
@@ -118,8 +112,8 @@ section > * {
   pointer-events: auto;
 }
 h1 {
-  font-weight: 270;
-  letter-spacing: -0.039em;
+  font-weight: 310;
+  letter-spacing: -0.015em;
   font-size: clamp(32px, min(4.3vw, 6.25vh), 73px);
   line-height: 1.15;
   margin: 0;
@@ -128,8 +122,8 @@ p {
   color: #bbb4a6;
   font-size: clamp(14px, 1.95vh, 19px);
   margin: 1.45vh 0 0;
-  font-weight: 310;
-  letter-spacing: 0.065em;
+  font-weight: 375;
+  letter-spacing: 0.035em;
 }
 .demo {
   color: #f7d794;
@@ -152,7 +146,7 @@ small {
   display: block;
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.17em;
   color: #f7d794;
   margin-bottom: 1.5vh;
 }
@@ -162,7 +156,10 @@ small {
     transform: translateY(8px);
   }
 }
-.intro section {
+.intro:not(:has(.world.lit)) section {
+  visibility: hidden;
+}
+.intro:has(.world.lit) section {
   animation: phrase 4.2s ease-in-out both;
 }
 @keyframes phrase {
@@ -181,8 +178,9 @@ small {
     left: 5vw;
     right: 5vw;
   }
-  .brand {
-    font-size: 18px;
+  .brand img {
+    width: 37px;
+    height: auto;
   }
   .tools {
     gap: 0;
@@ -299,7 +297,7 @@ option {
   animation: enter 0.36s ease-out both;
 }
 .summary b {
-  font-weight: 350;
+  font-weight: 400;
   color: #f7d794;
 }
 dialog {
@@ -320,11 +318,14 @@ dialog::backdrop {
 dialog h2,
 dialog h3,
 dialog h4 {
-  font-weight: 380;
+  font-weight: 475;
   color: #f7d794;
 }
 dialog p,
 pre {
+  font-family: inherit;
+  line-height: 1.5;
+  letter-spacing: 0.015em;
   font-size: 14px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -517,9 +518,6 @@ main:has(.result) .world:after {
 @media (max-height: 650px) and (max-width: 720px) {
   .layouts {
     top: 9px;
-  }
-  .brand {
-    font-size: 0;
   }
   header {
     top: 10px;
