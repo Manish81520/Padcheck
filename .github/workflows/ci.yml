@@ -1,4 +1,4 @@
-name: PadCheck
+name: Gamepad X-Ray
 on: [push, pull_request]
 permissions:
   contents: read

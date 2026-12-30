@@ -1,4 +1,4 @@
-# PadCheck
+# Gamepad X-Ray
 
 Open **blender/PadCheck.blend** in Blender 5.2. The saved view is the studio pose at frame 96. Start playback at frame 1 to see the camera and lighting reveal, then the mechanical demonstration through frame 204. Use F12 for the Cycles image. Two original studio views are in **blender/renders**.
 
@@ -66,7 +66,7 @@ A missing Gamepad API leaves demo mode available. Missing WebGL 2, a model error
 4. For each controller on USB and Bluetooth record OS, browser, firmware, button mapping, sticks, drift, triggers, confirmed rumble, unsupported features and reconnect behavior. Try motion permission denial and acceptance on USB DualSense. Verify switching, cancellation and clearing evidence. Record physical results separately from fixtures.
 5. After human approval, publish the complete artifact atomically. If smoke tests regress, restore the previous artifact and matching header configuration, invalidate cached HTML and model paths, then repeat the smoke test with cold and warm caches. Keep the previous hashed assets available for open tabs.
 
-Review the generated third-party notices and the [GSAP standard license](https://gsap.com/standard-license) before distribution. The Inter font carries OFL-1.1. License metadata checks do not establish legal clearance.
+Review the generated third-party notices and the [GSAP standard license](https://gsap.com/standard-license) before distribution. The Exo 2 font carries OFL-1.1. License metadata checks do not establish legal clearance.
 
 ## Source
 

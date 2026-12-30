@@ -1,4 +1,4 @@
-# PadCheck
+# Gamepad X-Ray
 - [x] Check Blender MCP, preserve the existing session, open a clean project.
 - [x] Model and inspect the controller. Export the rig and render previews.
 - [x] Validate the WebGL opening, camera moves and Cross interaction.
