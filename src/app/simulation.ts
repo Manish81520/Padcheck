@@ -1,0 +1,49 @@
+import type { SessionState } from "./state";
+export function createSimulation(
+  { state, raw }: SessionState,
+  now: () => number,
+) {
+  let simulate = -1;
+  const taps = new Map<number, number>();
+  function reset() {
+    simulate = -1;
+    taps.clear();
+  }
+  function tap(id: number) {
+    if (!state().demo) return;
+    if (state().stage === "button") taps.set(id, now() + 240);
+    else if (simulate < 0) simulate = now();
+  }
+
+  function update(t: number, moves: number) {
+    const s = state(),
+      i = s.focus;
+    for (const [k, end] of taps) {
+      raw.keys[k] = Number(t < end);
+      if (t >= end) taps.delete(k);
+    }
+    if (simulate < 0) return;
+    const u = Math.min(1, (t - simulate) / 1700),
+      angle = u * Math.PI * 2;
+    if (s.stage === "rotate") {
+      raw.axes[(i - 10) * 2] = Math.cos(angle);
+      raw.axes[(i - 10) * 2 + 1] = Math.sin(angle);
+    }
+    if (s.stage === "trigger") {
+      for (const n of [6, 7])
+        if (i === n || i < 0) raw.keys[n] = Math.sin(Math.PI * u);
+    }
+    if (s.stage === "motion") {
+      const a = Math.min(1, u * 2);
+      raw.tilt = [
+        [-a * 0.53, 0],
+        [a * 0.53, 0],
+        [0, a * 0.53],
+        [0, -a * 0.53],
+        [0, 0],
+      ][moves] || [0, 0];
+    }
+    if (u === 1) simulate = -1;
+  }
+  return { reset, tap, update, active: () => simulate >= 0 };
+}

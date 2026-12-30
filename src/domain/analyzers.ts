@@ -1,4 +1,7 @@
 export const limits = {
+  driftMs: 10000,
+  minDriftSamples: 100,
+  maxGapMs: 250,
   mean: 0.065,
   peak: 0.12,
   noise: 0.028,
@@ -15,6 +18,7 @@ export class Circle {
   sectors = new Set<number>();
   peaks = Array<number>(limits.sectors).fill(0);
   add(x: number, y: number) {
+    if (!axis(x) || !axis(y)) return false;
     const r = Math.hypot(x, y),
       i = Math.floor(
         ((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * limits.sectors,
@@ -28,7 +32,8 @@ export class Circle {
   }
 }
 export function drift(pairs: number[][], config = limits) {
-  if (pairs.length < 2) throw Error("Insufficient samples");
+  if (pairs.length < 2 || pairs.some(([x, y]) => !axis(x) || !axis(y)))
+    throw Error("Insufficient samples");
   const x = pairs.map((p) => p[0]),
     y = pairs.map((p) => p[1]),
     r = pairs.map(([a, b]) => Math.hypot(a, b));
@@ -54,7 +59,11 @@ export class Trigger {
   maximum = 0;
   releases: number[] = [];
   armed = false;
+  intermediate = false;
   add(value: number) {
+    if (!pressure(value)) return false;
+    if (value > limits.release && value < limits.press)
+      this.intermediate = true;
     this.minimum = Math.min(this.minimum, value);
     this.maximum = Math.max(this.maximum, value);
     if (value >= limits.press) this.armed = true;
@@ -68,6 +77,7 @@ export class Trigger {
   result() {
     return {
       minimum: this.minimum,
+      intermediate: this.intermediate,
       maximum: this.maximum,
       releases: this.releases,
       releaseDeviation:
@@ -79,6 +89,10 @@ export class Press {
   ready = false;
   down = false;
   add(v: number) {
+    if (!pressure(v)) {
+      this.down = this.ready = false;
+      return false;
+    }
     if (v <= 0.15) {
       this.ready = true;
       if (this.down) {
@@ -91,23 +105,56 @@ export class Press {
   }
 }
 export type Status =
+  | "Partial"
+  | "Inconclusive"
   | "Passed"
   | "Needs attention"
   | "Failed"
   | "Skipped"
   | "Unsupported"
   | "Not tested";
-export function aggregate(a: Status[]): Status {
-  return (
-    (
-      [
-        "Failed",
-        "Needs attention",
-        "Skipped",
-        "Not tested",
-        "Passed",
-        "Unsupported",
-      ] as Status[]
-    ).find((k) => a.includes(k)) ?? "Not tested"
-  );
+
+export function aggregate(values: Status[]): Status {
+  if (!values.length) return "Not tested";
+  if (values.includes("Failed")) return "Failed";
+  if (values.every((v) => v === values[0])) return values[0];
+  if (values.every((v) => v === "Passed" || v === "Needs attention"))
+    return "Needs attention";
+  return "Partial";
+}
+export const axis = (n: number) => Number.isFinite(n) && Math.abs(n) <= 1;
+export const pressure = (n: number) => axis(n) && n >= 0;
+
+export class Quality {
+  private first?: number;
+  private previous?: number;
+  count = 0;
+  maxGapMs = 0;
+  issue?: string;
+  observe(t: number) {
+    if (
+      !Number.isFinite(t) ||
+      (this.previous !== undefined && t <= this.previous)
+    ) {
+      this.issue = "Invalid sample time";
+      return false;
+    }
+    this.first ??= t;
+    this.maxGapMs = Math.max(this.maxGapMs, t - (this.previous ?? t));
+    this.previous = t;
+    if (this.maxGapMs > limits.maxGapMs) {
+      this.issue = "Input sampling was interrupted";
+      return false;
+    }
+    this.count++;
+    return true;
+  }
+  snapshot() {
+    return {
+      samples: this.count,
+      durationMs: Math.round((this.previous ?? 0) - (this.first ?? 0)),
+      maxGapMs: Math.round(this.maxGapMs),
+      issue: this.issue,
+    };
+  }
 }

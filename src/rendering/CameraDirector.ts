@@ -1,7 +1,7 @@
 import * as T from "three";
 import gsap from "gsap";
-import type { Rig } from "../components/rig";
-import { state } from "../store/session";
+import type { Rig } from "./rig";
+import { state } from "../app/session";
 const V = T.Vector3;
 export class CameraDirector {
   path = new T.CatmullRomCurve3([new V(), new V(), new V()]);
@@ -91,6 +91,6 @@ export class CameraDirector {
     const t = this.progress.t;
     group.quaternion.slerpQuaternions(this.from, this.to, t);
     this.focus.lerpVectors(this.start, this.end, t);
-    cam.position.copy(this.path.getPoint(t));
+    this.path.getPoint(t, cam.position);
   }
 }

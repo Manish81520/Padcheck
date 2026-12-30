@@ -1,11 +1,16 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three";
-import vs from "../shaders/particles.vert?raw";
-import fs from "../shaders/particles.frag?raw";
-import { state, raw } from "../store/session";
-export const fx = { reveal: 0, clock: 0 };
-export function GoldenParticles() {
+import vs from "./shaders/particles.vert?raw";
+import fs from "./shaders/particles.frag?raw";
+import { state, raw } from "../app/session";
+export function GoldenParticles({
+  fx,
+  quality,
+}: {
+  fx: { reveal: number; clock: number };
+  quality: number;
+}) {
   const [geo, mat] = useMemo(() => {
     const g = new T.BufferGeometry(),
       xyz = [],
@@ -33,6 +38,13 @@ export function GoldenParticles() {
     });
     return [g, m] as const;
   }, []);
+  useEffect(
+    () => () => {
+      geo.dispose();
+      mat.dispose();
+    },
+    [geo, mat],
+  );
   useFrame(({ size, gl }, dt) => {
     const u = mat.uniforms,
       s = state();
@@ -57,7 +69,7 @@ export function GoldenParticles() {
     u.px.value = gl.getPixelRatio() * (size.width < 700 ? 0.74 : 1.05);
     geo.setDrawRange(
       0,
-      size.width < 700 || gl.getPixelRatio() < 0.95 ? 9800 : 21000,
+      quality === 0 ? 4200 : size.width < 700 || quality === 1 ? 9800 : 21000,
     );
   });
   return (

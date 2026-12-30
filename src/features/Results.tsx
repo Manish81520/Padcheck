@@ -1,9 +1,23 @@
 import { useRef } from "react";
-import { connect, report, download, start } from "../store/director";
+import { connect, report, start } from "../app/session";
 export function Results() {
   const dlg = useRef<HTMLDialogElement>(null!),
     r = report();
-  const data = r.tests["Resting position"]?.data as any;
+  const value = r.tests["Resting position"]?.data;
+  const data =
+    value && "left" in value && typeof value.left === "object"
+      ? (value as import("../domain/report").DriftResult)
+      : undefined;
+  function download() {
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }),
+    );
+    a.href = url;
+    a.download = r.simulated ? "PadCheck-demo.json" : "PadCheck-report.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   return (
     <>
       <div className="summary">
@@ -36,6 +50,12 @@ export function Results() {
         </button>
         <h2>Detailed report</h2>
         <p>{r.device}</p>
+        {!r.simulated && (
+          <p>
+            {r.completion} · {r.outcome}
+          </p>
+        )}
+        <p>{r.interpretation}</p>
         {!!r.unsupported.length && (
           <p>Unsupported · {r.unsupported.join(", ")}</p>
         )}
@@ -49,8 +69,8 @@ export function Results() {
             {data && (
               <>
                 <h3>Estimated drift</h3>
-                <p>Raw browser axes over 10 seconds, in normalized units.</p>
-                {["left", "right"].map((k) => (
+                <p>Browser axes over 10 seconds, in normalized units.</p>
+                {(["left", "right"] as const).map((k) => (
                   <div key={k}>
                     <h4>{k} stick</h4>
                     {Object.entries(data[k])
@@ -72,6 +92,7 @@ export function Results() {
                 <h4>
                   {key} · {v.status}
                 </h4>
+                {v.quality.issue && <p>{v.quality.issue}</p>}
                 {v.data != null && key !== "Resting position" && (
                   <pre>
                     {JSON.stringify(

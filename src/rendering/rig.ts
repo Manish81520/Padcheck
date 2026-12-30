@@ -1,6 +1,7 @@
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import * as T from "three";
-import { layouts, type Layout } from "../hardware/layouts";
-import { raw } from "../store/session";
+import { layouts, type Layout } from "../domain/layouts";
+import { raw } from "../app/session";
 const rigs = new WeakMap<T.Group, ReturnType<typeof createRig>>();
 export function bindRig(scene: T.Group, layout: Layout) {
   let rig = rigs.get(scene);
@@ -13,8 +14,15 @@ export function bindRig(scene: T.Group, layout: Layout) {
 function createRig(scene: T.Group, layout: Layout) {
   const { names, lights } = layouts[layout];
   const dish = scene.getObjectByName("DPad_Dish");
+  if (layout === "xbox" && !dish) throw Error("Missing Xbox D-pad");
   const controls = names.map((name) => {
-    const ob = scene.getObjectByName(name)!;
+    const ob = scene.getObjectByName(name);
+    if (
+      !ob ||
+      !ob.position.toArray().every(Number.isFinite) ||
+      (ob instanceof T.Mesh && !(ob.material instanceof T.MeshStandardMaterial))
+    )
+      throw Error("Invalid anchor " + name);
     if (ob instanceof T.Mesh) ob.material = ob.material.clone();
     const loc = ob.position.clone();
     const anchor = (dish && ob.parent === dish ? dish.position : loc).clone();
@@ -22,8 +30,47 @@ function createRig(scene: T.Group, layout: Layout) {
   });
   const leds = lights.map((name) => {
     const mesh = scene.getObjectByName(name) as T.Mesh;
+    if (
+      !(mesh instanceof T.Mesh) ||
+      !(mesh.material instanceof T.MeshStandardMaterial)
+    )
+      throw Error("Invalid light " + name);
     return (mesh.material = (mesh.material as T.MeshStandardMaterial).clone());
   });
+  // Only batch stationary, opaque trim. Movable pivots, shell shaders and
+  // emissive controls keep their original transforms and hit targets.
+  const root = scene.getObjectByName("Controller_Root");
+  if (root) {
+    const groups = new Map<T.Material, T.Mesh[]>();
+    for (const o of root.children) {
+      if (
+        !(o instanceof T.Mesh) ||
+        o.children.length ||
+        o === dish ||
+        o.material.transparent ||
+        names.includes(o.name) ||
+        lights.includes(o.name) ||
+        !["Recess", "Gunmetal", "Champagne", "Inlay"].includes(o.material.name)
+      )
+        continue;
+      const group = groups.get(o.material) ?? [];
+      group.push(o);
+      groups.set(o.material, group);
+    }
+    for (const [material, objects] of groups) {
+      if (objects.length < 2) continue;
+      const parts = objects.map((o) => {
+        o.updateMatrix();
+        return o.geometry.clone().applyMatrix4(o.matrix);
+      });
+      const merged = mergeGeometries(parts);
+      parts.forEach((g) => g.dispose());
+      if (merged) {
+        root.remove(...objects);
+        root.add(new T.Mesh(merged, material));
+      }
+    }
+  }
   function midpoint(i: number) {
     return controls[i].anchor.clone().lerp(controls[i + 1].anchor, 0.5);
   }

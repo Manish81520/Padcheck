@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as T from "three";
-import { raw, state } from "../store/session";
+import { raw, state } from "../app/session";
 // Evaluate the shell wave in controller space, before the camera rig transform.
 export function Propagation({ scene }: { scene: T.Group }) {
   const uniforms = useMemo(

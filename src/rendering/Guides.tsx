@@ -1,8 +1,8 @@
-import type { Rig } from "../components/rig";
+import type { Rig } from "./rig";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as T from "three";
-import { raw, useSession } from "../store/session";
+import { raw, useSession } from "../app/session";
 function Gauge({ side, rig }: { side: number; rig: Rig }) {
   const { stage, focus } = useSession();
   const ref = useRef<T.Group>(null!),
@@ -12,24 +12,48 @@ function Gauge({ side, rig }: { side: number; rig: Rig }) {
   const k = side > 0 ? 1 : 0,
     count = trig ? 36 : 24;
   const positions = useMemo(() => new Float32Array(90), []);
-  const shape = useMemo(
-    () =>
-      new T.RingGeometry(1.56, 1.61, 12, 1, 0, ((2 * Math.PI) / count) * 0.9),
-    [count],
-  );
+  const shape = useMemo(() => {
+    const geometry = new T.BufferGeometry();
+    const vertices = [],
+      colors = [];
+    const angle = (2 * Math.PI) / count;
+    for (let i = 0; i < count; i++) {
+      for (let j = 0; j <= 12; j++) {
+        const theta = angle * (-i - 1 + (0.9 * j) / 12);
+        for (const radius of [1.56, 1.61]) {
+          vertices.push(radius * Math.cos(theta), radius * Math.sin(theta), 0);
+          colors.push(2.5, 1.46, 0.34, 0);
+        }
+      }
+    }
+    const indices = [];
+    for (let i = 0; i < count * 26; i += 2)
+      if (i % 26 !== 24) indices.push(i, i + 1, i + 2, i + 2, i + 1, i + 3);
+    geometry.setIndex(indices);
+    geometry.setAttribute(
+      "position",
+      new T.Float32BufferAttribute(vertices, 3),
+    );
+    geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
+    return geometry;
+  }, [count]);
+  useEffect(() => () => shape.dispose(), [shape]);
   useFrame(() => {
     const active = trig
       ? focus === k + 6 || focus === -1
       : rest || focus === 10 + k;
     ref.current.visible = active;
     if (!active) return;
-    ref.current.children.forEach((child, i) => {
+    const colors = shape.attributes.color;
+    for (let i = 0; i < count; i++) {
       const bright = trig
         ? raw.keys[k + 6] * count > i
         : !!(raw.coverage & (1 << i));
-      if (child instanceof T.Mesh)
-        child.material.opacity = rest ? 0.34 : bright ? 1 : 0.16;
-    });
+      const opacity = Math.fround(rest ? 0.34 : bright ? 1 : 0.16);
+      if (colors.getW(i * 26) === opacity) continue;
+      for (let j = 0; j < 26; j++) colors.setW(i * 26 + j, opacity);
+      colors.needsUpdate = true;
+    }
     if (trig) return;
     const x = raw.axes[k * 2],
       y = raw.axes[k * 2 + 1],
@@ -52,20 +76,15 @@ function Gauge({ side, rig }: { side: number; rig: Rig }) {
       position={pos}
       rotation-x={trig ? Math.PI / 2 : -Math.PI / 2}
     >
-      {Array.from({ length: count }, (_, i) => (
-        <mesh
-          key={i}
-          rotation-z={(-2 * Math.PI * (i + 1)) / count}
-          geometry={shape}
-        >
-          <meshBasicMaterial
-            color={[2.5, 1.46, 0.34]}
-            transparent
-            side={T.DoubleSide}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
+      <mesh geometry={shape}>
+        <meshBasicMaterial
+          vertexColors
+          transparent
+          side={T.DoubleSide}
+          forceSinglePass
+          depthWrite={false}
+        />
+      </mesh>
       {rest && (
         <mesh>
           <ringGeometry args={[1.73, 1.75, 128]} />

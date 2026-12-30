@@ -1,5 +1,6 @@
-import { layouts, identify, type Layout } from "../hardware/layouts";
-import { useSession } from "../store/session";
+import { useEffect, useRef } from "react";
+import { layouts, identify, type Layout } from "../domain/layouts";
+import { useSession } from "../app/session";
 import {
   answer,
   choose,
@@ -14,13 +15,18 @@ import {
   skip,
   start,
   vibrate,
-} from "../store/director";
+} from "../app/session";
 import { effects } from "../hardware/HapticManager";
 import { Results } from "./Results";
 export function Instructions() {
   const s = useSession(),
     { stage, phase, demo } = s,
     test = !["intro", "connect", "result"].includes(stage);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (stage !== "intro" && document.activeElement === document.body)
+      heading.current?.focus({ preventScroll: true });
+  }, [s.serial, stage]);
   return (
     <>
       {stage === "connect" && (
@@ -58,15 +64,25 @@ export function Instructions() {
           ))}
         </select>
       )}
-      <section className={stage} key={s.serial} aria-live="polite">
+      <div className="announcement" role="status" aria-atomic="true">
+        {s.title} {s.hint}
+      </div>
+      <section className={stage} key={s.serial}>
         {(demo || test) && (
           <small>
             {demo ? "Demo mode · " : ""}
             {layouts[s.layout].title}
           </small>
         )}
-        <h1>{s.title}</h1>
-        {stage === "connect" && s.blocked ? (
+        <h1 tabIndex={-1} ref={heading}>
+          {s.title}
+        </h1>
+        {stage === "connect" && s.unavailable ? (
+          <p role="alert">
+            Controller access unavailable. Try a supported browser over HTTPS or
+            use demo mode.
+          </p>
+        ) : stage === "connect" && s.blocked && !s.pads.length ? (
           <p>
             Nonstandard controller mapping unsupported. Try another browser or
             USB.
@@ -119,7 +135,8 @@ export function Instructions() {
                 <button onClick={() => answer(false)}>No</button>
               </>
             ) : (
-              phase !== "playing" && (
+              phase !== "playing" &&
+              phase !== "invalid" && (
                 <>
                   <select
                     aria-label="Pattern"

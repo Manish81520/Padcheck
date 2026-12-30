@@ -1,14 +1,18 @@
-import { layouts } from "../hardware/layouts";
+import { layouts, type Layout } from "../domain/layouts";
 import { bindRig } from "./rig";
-import { Guides } from "../effects/Guides";
-import { Propagation } from "../effects/Propagation";
+import { Guides } from "./Guides";
+import { Propagation } from "./Propagation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
-import { useGLTF, Environment, Lightformer } from "@react-three/drei";
+import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
+import { Studio } from "./Studio";
+import { useLoader } from "@react-three/fiber";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { QualityBudget } from "./quality";
 import * as T from "three";
-import { CameraDirector } from "../cinematic/CameraDirector";
-import { fx, GoldenParticles } from "../effects/GoldenParticles";
-import { useSession, state, set, raw } from "../store/session";
+import { CameraDirector } from "./CameraDirector";
+import { GoldenParticles } from "./GoldenParticles";
+import { useSession, state, raw } from "../app/session";
 import {
   Bloom,
   EffectComposer,
@@ -16,9 +20,19 @@ import {
 } from "@react-three/postprocessing";
 import type { DepthOfFieldEffect } from "postprocessing";
 const damp = T.MathUtils.damp;
-export function Controller({ tap }: { tap: (id: number) => void }) {
+export function Controller({
+  tap,
+  onReady,
+}: {
+  onReady: (layout: Layout) => void;
+  tap: (id: number) => void;
+}) {
   const layout = useSession((s) => s.layout);
-  const { scene } = useGLTF("/models/" + layout + ".glb");
+  const { scene } = useLoader(
+    GLTFLoader,
+    "/models/" + layout + ".glb",
+    (loader) => loader.setMeshoptDecoder(MeshoptDecoder),
+  );
   const { names } = layouts[layout];
   const rig = bindRig(scene, layout);
   const { leds } = rig;
@@ -32,21 +46,47 @@ export function Controller({ tap }: { tap: (id: number) => void }) {
   const serial = useSession((s) => s.serial),
     reduced = useSession((s) => s.reduced);
   const dof = useRef<DepthOfFieldEffect>(null!);
-  const [lite, low] = useState(false);
+  const [quality, adjust] = useState(2);
+  const fx = useMemo(() => ({ clock: 0, reveal: 0 }), []);
   const active = useSession((s) => s.stage === "button" && s.focus < 4);
-  const perf = useRef({ frames: 0, elapsed: 0 });
+  const perf = useMemo(() => new QualityBudget(), []);
+  const result = useSession((s) => s.stage === "result");
+  useEffect(() => {
+    (camera as T.PerspectiveCamera).setViewOffset(
+      size.width,
+      size.height,
+      0,
+      size.height * (result ? 0.25 : 0.133),
+      size.width,
+      size.height,
+    );
+  }, [size, camera, result]);
+  useEffect(
+    () => setDpr(Math.min(window.devicePixelRatio, [0.8, 1, 1.5][quality])),
+    [quality, setDpr, size.width],
+  );
   useEffect(() => {
     director.move(group.current, rig, camera as T.PerspectiveCamera);
     return () => {
       director.transition?.kill();
     };
   }, [serial, reduced, rig]);
+  const ready = useRef(onReady);
+  ready.current = onReady;
   useEffect(() => {
-    gl.compileAsync(glow.current.parent!.parent!.parent!, camera).catch(
-      () => {},
+    let active = true;
+    gl.compileAsync(scene, camera).then(
+      () => {
+        if (active) ready.current(layout);
+      },
+      () => {
+        if (active && !gl.getContext().isContextLost()) ready.current(layout);
+      },
     );
-    set({ ready: true });
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [scene, camera, gl, layout]);
   useFrame(({ pointer }, delta) => {
     const dt = Math.min(0.06, delta),
       s = state(),
@@ -89,14 +129,6 @@ export function Controller({ tap }: { tap: (id: number) => void }) {
     swing.current.position.y =
       (reduced ? 0 : Math.sin(time * 1.12) * 0.074) + raw.beat * 0.058;
     cam.lookAt(0, 0, 0);
-    cam.setViewOffset(
-      size.width,
-      size.height,
-      0,
-      size.height * (s.stage === "result" ? 0.25 : 0.133),
-      size.width,
-      size.height,
-    );
     const pulse = performance.now() * 0.001 - raw.pulse;
     const breathe = 0.65 + 0.27 * Math.sin(time * 3);
     rig.update(dt, s.focus, breathe);
@@ -152,71 +184,18 @@ export function Controller({ tap }: { tap: (id: number) => void }) {
       Math.max(0, 1 - pulse * 1.6) * 32 +
       raw.beat * 22;
     if (dof.current?.target) dof.current.target.set(0, 0, 0.32 * scale);
-    const counts = perf.current;
-    counts.frames++;
-    counts.elapsed += delta;
-    if (counts.elapsed > 3) {
-      if (counts.frames / counts.elapsed < 32) {
-        if (gl.getPixelRatio() > 1)
-          setDpr(Math.max(1, gl.getPixelRatio() - 0.25));
-        else low(true);
-      }
-      counts.elapsed = counts.frames = 0;
-    }
+    const next = perf.sample(delta, document.hidden);
+    if (next !== quality) adjust(next);
   });
   return (
     <>
-      <Environment resolution={256} frames={1}>
-        <Lightformer
-          position={[-6, 4, 4]}
-          rotation-y={Math.PI / 2}
-          scale={[8, 1.4, 1]}
-          intensity={3.8}
-          color="#fff4de"
-        />
-        <Lightformer
-          position={[0, 4, -5]}
-          scale={[13, 1, 1]}
-          intensity={6}
-          color="#ffcb6b"
-        />
-        <Lightformer
-          position={[6, 1, 1]}
-          rotation-y={-Math.PI / 2}
-          scale={[3, 7, 1]}
-          intensity={2.5}
-          color="#fff4de"
-        />
-        <Lightformer
-          position={[0, 7, 1]}
-          rotation-x={Math.PI / 2}
-          scale={[7, 3, 1]}
-          intensity={1.32}
-        />
-      </Environment>
-      <ambientLight intensity={0.22} />
-      <directionalLight
-        position={[-4, 5, 5]}
-        intensity={1.55}
-        color="#fff9ed"
-      />
-      <directionalLight
-        position={[1, -3, 4]}
-        intensity={0.62}
-        color="#bfc9df"
-      />
-      <directionalLight
-        position={[-4, 4, -3]}
-        intensity={4.6}
-        color="#ffc359"
-      />
-      <directionalLight position={[5, 1, -3]} intensity={3.6} color="#ffcc73" />
+      <Studio />
       <group ref={swing}>
         <group ref={group}>
           <primitive
             object={scene}
-            onPointerDown={(e: any) => {
-              let o = e.object;
+            onPointerDown={(e: ThreeEvent<PointerEvent>) => {
+              let o: T.Object3D | null = e.object;
               while (o) {
                 const i = names.indexOf(o.name);
                 if (i >= 0) {
@@ -245,8 +224,8 @@ export function Controller({ tap }: { tap: (id: number) => void }) {
           ))}
         </group>
       </group>
-      <GoldenParticles />
-      {size.width > 700 && !lite && (
+      <GoldenParticles fx={fx} quality={quality} />
+      {size.width > 700 && quality === 2 && (
         <EffectComposer multisampling={2}>
           <Bloom
             mipmapBlur
@@ -254,13 +233,17 @@ export function Controller({ tap }: { tap: (id: number) => void }) {
             luminanceThreshold={0.88}
             radius={0.55}
           />
-          <DepthOfField
-            ref={dof}
-            target={[0, 0, 1.4]}
-            focalLength={0.009}
-            bokehScale={active && !reduced ? 1.65 : 0}
-            height={360}
-          />
+          {active && !reduced ? (
+            <DepthOfField
+              ref={dof}
+              target={[0, 0, 1.4]}
+              focalLength={0.009}
+              bokehScale={1.65}
+              height={360}
+            />
+          ) : (
+            <></>
+          )}
         </EffectComposer>
       )}
     </>

@@ -1,16 +1,30 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, Suspense, lazy } from "react";
-const Scene = lazy(() => import("./components/Scene"));
-import { useSession, set } from "./store/session";
+import { useEffect } from "react";
+import { Display } from "../features/Display";
+import { useSession, set } from "./session";
 import "@fontsource-variable/inter";
-import "./style.css";
-import { run, connect } from "./store/director";
-import { audio } from "./audio/cues";
-import { Instructions } from "./components/Instructions";
+import "../styles/app.css";
+import { run, connect } from "./session";
+import { audio } from "../shared/cues";
+import { Instructions } from "../features/Instructions";
+if (window.WebGL2RenderingContext) {
+  const preload = document.createElement("link");
+  preload.rel = "preload";
+  preload.as = "fetch";
+  preload.crossOrigin = "anonymous";
+  preload.href = "/models/dualsense.glb";
+  document.head.append(preload);
+}
 function App() {
   const s = useSession(),
     intro = s.stage === "intro";
   useEffect(run, []);
+  useEffect(() => {
+    const query = matchMedia("(prefers-reduced-motion: reduce)");
+    const change = () => set({ reduced: query.matches });
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
   useEffect(() => {
     if (intro && s.ready) {
       const t = setTimeout(() => connect(), s.reduced ? 40 : 4200);
@@ -21,11 +35,7 @@ function App() {
     <main
       className={intro ? "intro" : s.stage === "connect" ? "home" : "testing"}
     >
-      <div className={"world " + (s.ready ? "lit" : "")}>
-        <Suspense fallback={null}>
-          <Scene />
-        </Suspense>
-      </div>
+      <Display />
       <header>
         <div className="brand">
           <svg
@@ -72,10 +82,11 @@ function App() {
           </button>
           <button
             aria-label="Fullscreen"
+            disabled={!document.fullscreenEnabled}
             onClick={() =>
               document.fullscreenElement
-                ? document.exitFullscreen()
-                : document.documentElement.requestFullscreen()
+                ? document.exitFullscreen().catch(() => {})
+                : document.documentElement.requestFullscreen().catch(() => {})
             }
           >
             <svg
