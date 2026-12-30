@@ -1,6 +1,8 @@
 import { it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import * as T from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { layouts, identify, type Layout } from "../../src/domain/layouts";
 import { sample } from "../../src/hardware/GamepadManager";
 import { createHaptics } from "../../src/hardware/HapticManager";
@@ -36,7 +38,10 @@ function frame(ms = 20) {
 }
 beforeEach(() => {
   devices = [];
-  vi.stubGlobal("navigator", { getGamepads: () => devices });
+  vi.stubGlobal("navigator", {
+    userAgent: "vitest",
+    getGamepads: () => devices,
+  });
   vi.spyOn(performance, "now").mockImplementation(() => t);
   set({ ready: true });
   connect();
@@ -93,31 +98,66 @@ for (const key of ["dualsense", "xbox"] as Layout[]) {
   it(
     key +
       " GLB contains all anchors and drives simultaneous controls from browser data",
-    () => {
+    async () => {
       const bytes = readFileSync("public/models/" + key + ".glb");
       const g = JSON.parse(
         bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString(),
       );
       expect(g.extensionsRequired).toContain("EXT_meshopt_compression");
-      const scene = new T.Group();
-      const nodes = g.nodes.map(
-        (n: { name: string; mesh?: number; translation?: number[] }) => {
-          const o =
-            n.mesh === undefined
-              ? new T.Group()
-              : new T.Mesh(undefined, new T.MeshStandardMaterial());
-          o.name = n.name;
-          if (n.translation) o.position.fromArray(n.translation);
-          return o;
-        },
-      );
-      g.nodes.forEach((n: { children?: number[] }, i: number) =>
-        n.children?.forEach((j: number) => nodes[i].add(nodes[j])),
-      );
-      scene.add(nodes[g.scenes[g.scene].nodes[0]]);
+      // Exercise the shipped geometry, normals, material assignments and
+      // hierarchy. Browser QA covers image decoding with real WebGL textures.
+      const { scene } = await new GLTFLoader()
+        .setMeshoptDecoder(MeshoptDecoder)
+        .register(() => ({
+          name: "test-images",
+          loadTexture: async () => new T.Texture(),
+        }))
+        .parseAsync(new Uint8Array(bytes).buffer, "");
+      const shell = scene.getObjectByName("Shell_Front") as T.Mesh<
+        T.BufferGeometry,
+        T.MeshStandardMaterial
+      >;
+      expect(shell.material.aoMap?.channel).toBe(1);
+      expect(shell.geometry.hasAttribute("uv1")).toBe(true);
+      expect(shell.material.normalMap).toBeTruthy();
+      const a = new T.Vector3(),
+        b = new T.Vector3(),
+        c = new T.Vector3();
+      scene.traverse((object) => {
+        if (!(object instanceof T.Mesh)) return;
+        const {
+          index,
+          attributes: { position, normal },
+        } = object.geometry;
+        for (let i = 0; i < normal.count; i++) {
+          if (
+            !(Math.abs(a.fromBufferAttribute(normal, i).length() - 1) < 0.001)
+          )
+            throw Error("Invalid normal on " + object.name);
+        }
+        for (let i = 0; i < index.count; i += 3) {
+          a.fromBufferAttribute(position, index.getX(i));
+          b.fromBufferAttribute(position, index.getX(i + 1));
+          c.fromBufferAttribute(position, index.getX(i + 2));
+          if (!(b.sub(a).cross(c.sub(a)).lengthSq() > 0))
+            throw Error("Collapsed triangle on " + object.name);
+        }
+      });
       const rig = bindRig(scene, key);
       expect(rig.targets).toHaveLength(18);
       expect(Math.abs(rig.targets[10].z - rig.targets[11].z) > 1).toBe(xbox);
+      // Ray hits on batched glyphs must still resolve to the moving cap.
+      scene.updateMatrixWorld(true);
+      for (const i of [0, 1, 2, 3, 10, 11, 12, 13, 14, 15]) {
+        const target = rig.targets[i];
+        const ray = new T.Raycaster(
+          new T.Vector3(target.x, 6, target.z),
+          new T.Vector3(0, -1, 0),
+        );
+        let hit: T.Object3D | null = ray.intersectObject(scene)[0]?.object;
+        while (hit && !profile.names.includes(hit.name)) hit = hit.parent;
+        expect(hit?.name).toBe(profile.names[i]);
+      }
       const p = pad(profile.title);
       for (const [k, v] of [
         [0, 1],

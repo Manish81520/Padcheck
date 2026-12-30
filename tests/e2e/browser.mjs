@@ -11,6 +11,15 @@ await runBrowser(async (browser, url) => {
     });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // A failed framebuffer blit can freeze the canvas while prompts advance.
+    page.on("console", (message) => {
+      if (
+        /GL_INVALID_|GL_OUT_OF_MEMORY|WebGL: too many errors/.test(
+          message.text(),
+        )
+      )
+        errors.push(message.text());
+    });
     const btn = (name) => page.getByRole("button", { name, exact: true });
     const heading = () => page.getByRole("heading").first().textContent();
     const shot = (name) =>
@@ -24,6 +33,8 @@ await runBrowser(async (browser, url) => {
     await page.locator("canvas").waitFor();
     await page.waitForTimeout(350);
     await shot("connect");
+    // Keep camera motion enabled through the Square → Up transition.
+    if (!xbox) await page.emulateMedia({ reducedMotion: "no-preference" });
     await btn("Try demo mode").click();
     for (let i = 0; i < 16; i++) {
       const before = await heading();
@@ -31,10 +42,21 @@ await runBrowser(async (browser, url) => {
         assert.equal(before, xbox ? "Press A to begin" : "Press × to begin");
         await shot("first");
       }
-      await page.keyboard.press("Space");
+      if (!xbox && i === 4) {
+        assert.equal(before, "Press ↑");
+        await page.waitForTimeout(1700);
+        await shot("dpad-up");
+        assert.deepEqual(errors, []);
+        const { width, height } = page.viewportSize();
+        await page.mouse.click(width / 2, height * 0.35);
+      } else await page.keyboard.press("Space");
       await page
         .getByRole("heading", { name: before, exact: true })
         .waitFor({ state: "detached" });
+      if (!xbox && i === 4) {
+        assert.equal(await heading(), "Press →");
+        await page.emulateMedia({ reducedMotion: "reduce" });
+      }
     }
     for (let i = 0; i < 2; i++) {
       await shot("stick" + i);

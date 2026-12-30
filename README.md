@@ -81,3 +81,11 @@ A single recognized device starts automatically. With multiple controllers, choo
 The shared engine reads the [W3C standard mapping](https://www.w3.org/TR/gamepad/#remapping) using one profile per layout. The extra Xbox Share slot follows [Chromium's macOS Series controller mapping](https://github.com/chromium/chromium/blob/main/device/gamepad/gamepad_standard_mappings_mac.mm). The Xbox silhouette was checked against [Microsoft's product imagery](https://www.xbox.com/en-US/consoles/help-me-choose).
 
 To regenerate, use the correct source project and run blender/scripts/build.py for DualSense or blender/scripts/xbox.py for Xbox via Python runpy.run_path with the absolute script path. Run showcase.py afterward. Back up hand edits before rebuilding. Both use the same geometry and studio helpers. Run `npm run pack:models` on the Blender exports, then `npm run build`. Each compressed GLB needs an EXT_meshopt_compression decoder. The site loads the selected model on demand. The packing script verifies the decoded attributes and triangle winding.
+
+### Studio assets
+
+Both builds generate a shared 512 × 256 linear HDR panorama at `src/rendering/studio.hdr`. Blender packs the environment into each project. Vite fingerprints the same panorama for Three.js, which prefilters it for material reflections. The direct lights remain available if the panorama fails to load.
+
+The GLBs embed 256 × 256 tiling resin, roughness and grip maps. Each shell also uses a 512 × 384 contact map on its second UV set. The bake samples socket occlusion and short shadows around the controls at rest. Moving sticks and levers are excluded. Rerun the matching Blender build after moving controls or editing the shell. Rebuild both projects when changing shared materials or lighting.
+
+Run `npm run test:integration` to decode both packed meshes, check the normals and triangles, and test control picking and simultaneous movement. Run `npm run qa` after the production build for browser image decoding, interactive demos, reports and recovery.
