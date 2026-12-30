@@ -4,9 +4,11 @@ export function createSimulation(
   now: () => number,
 ) {
   let simulate = -1;
+  let rotateAngle = 0;
   const taps = new Map<number, number>();
   function reset() {
     simulate = -1;
+    rotateAngle = 0;
     taps.clear();
   }
   function tap(id: number) {
@@ -24,8 +26,17 @@ export function createSimulation(
     }
     if (simulate < 0) return;
     const u = Math.min(1, (t - simulate) / 1700),
-      angle = u * Math.PI * 2;
+      angle = u * Math.PI * 2,
+      points: [number, number][] = [];
     if (s.stage === "rotate") {
+      const step = (Math.PI * 2) / 24;
+      let center = step * (Math.floor(rotateAngle / step) + 0.5);
+      while (center <= angle) {
+        const a = center;
+        points.push([Math.cos(a), Math.sin(a)]);
+        center += step;
+      }
+      rotateAngle = angle;
       raw.axes[(i - 10) * 2] = Math.cos(angle);
       raw.axes[(i - 10) * 2 + 1] = Math.sin(angle);
     }
@@ -44,6 +55,7 @@ export function createSimulation(
       ][moves] || [0, 0];
     }
     if (u === 1) simulate = -1;
+    return points;
   }
   return { reset, tap, update, active: () => simulate >= 0 };
 }

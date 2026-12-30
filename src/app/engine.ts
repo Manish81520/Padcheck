@@ -434,8 +434,11 @@ function sessionEngine(clock: () => number = () => performance.now()) {
       return;
     }
     if (s.phase === "invalid") return;
-    if (s.demo) simulation.update(t, moves);
-    else if (
+    let simulatedRotate: [number, number][] | undefined;
+    if (s.demo) {
+      const points = simulation.update(t, moves);
+      if (s.stage === "rotate") simulatedRotate = points;
+    } else if (
       s.stage !== "vibrate" &&
       (s.stage !== "motion" || s.phase === "moving") &&
       (s.stage !== "drift" || t - entered >= 1450)
@@ -456,6 +459,8 @@ function sessionEngine(clock: () => number = () => performance.now()) {
       if (press.add(raw.keys[i])) done();
     } else if (s.stage === "rotate") {
       const k = (i - 10) * 2;
+      if (simulatedRotate)
+        for (const [x, y] of simulatedRotate) circle.add(x, y);
       if (circle.add(raw.axes[k], raw.axes[k + 1]))
         done({
           sectors: circle.sectors.size,
@@ -474,12 +479,15 @@ function sessionEngine(clock: () => number = () => performance.now()) {
       samples.push(raw.axes.slice(0, 4));
       const seconds = Math.ceil((limits.driftMs - t + started) / 1000);
       if (seconds <= 0) {
-        if (samples.length < limits.minDriftSamples) {
+        if (!s.demo && samples.length < limits.minDriftSamples) {
           interrupt("Too few drift samples");
           return;
         }
+        const source = s.demo
+          ? Array.from({ length: limits.minDriftSamples }, () => [0, 0, 0, 0])
+          : samples;
         const readings = [0, 2].map((k) =>
-          drift(samples.map((a) => a.slice(k, k + 2))),
+          drift(source.map((a) => a.slice(k, k + 2))),
         );
         done(
           { left: readings[0], right: readings[1] },
