@@ -6,16 +6,45 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <link rel="icon" type="image/svg+xml" href="/gamepad-x-ray.svg" />
-    <title>Gamepad X-Ray — DualSense and Xbox diagnostics</title>
-    <meta name="theme-color" content="#030303" />
-    <meta
-      name="description"
-      content="Test your DualSense or Xbox buttons, sticks, drift, triggers and vibration in a guided 3D experience."
+    <link
+      rel="preload"
+      href="/gamepad-x-ray.svg"
+      as="image"
+      fetchpriority="high"
     />
+    <link rel="icon" type="image/svg+xml" href="/gamepad-x-ray.svg" />
+    <link rel="stylesheet" href="/reading.css" />
+    <meta name="theme-color" content="#030303" />
+    <!--metadata-->
   </head>
-  <body style="margin: 0; background: #030303">
-    <div id="root"></div>
+  <body>
+    <div id="root">
+      <div class="boot" aria-hidden="true">
+        <div class="loading-scene">
+          <div class="load-center">
+            <div class="load-emblem">
+              <img
+                src="/gamepad-x-ray.svg"
+                alt=""
+                width="44"
+                height="31"
+                fetchpriority="high"
+              />
+            </div>
+            <div class="load-title">PS5 DualSense</div>
+          </div>
+        </div>
+      </div>
+      <main class="reading">
+        <h1>Gamepad X-Ray</h1>
+        <p>
+          Test your PS5 DualSense or Xbox controller here. The interactive
+          tester needs JavaScript. The instructions and guides below work
+          without it.
+        </p>
+      </main>
+    </div>
+    <!--guides-->
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

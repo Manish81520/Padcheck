@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { runBrowser } from "./launch.mjs";
+import { slugs } from "../../scripts/host.mjs";
+
+await runBrowser(async (browser, url) => {
+  const page = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 640 },
+  });
+  const requests = [];
+  page.on("request", (r) => requests.push(r.url()));
+  for (const slug of ["", ...slugs]) {
+    const response = await page.goto(url + slug);
+    assert.equal(response.status(), 200);
+    assert.equal(await page.locator("h1").count(), 1);
+    const info = page.getByRole("contentinfo");
+    for (const name of ["FAQ", "Terms"]) {
+      const link = info.getByRole("link", { name, exact: true });
+      assert.equal(await link.getAttribute("href"), "/" + name.toLowerCase());
+      assert.equal(
+        await page.getByRole("link", { name, exact: true }).count(),
+        1,
+      );
+    }
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    assert.match(response.headers()["content-type"], /text\/html/);
+    assert.match(
+      response.headers()["content-security-policy"],
+      /frame-ancestors 'none'/,
+    );
+    assert.match(
+      response.headers()["content-security-policy"],
+      /wasm-unsafe-eval/,
+    );
+    assert.match(
+      response.headers()["permissions-policy"],
+      /gamepad=\(self\), hid=\(self\)/,
+    );
+    assert.equal(response.headers()["x-frame-options"], "DENY");
+    assert.equal(response.headers()["x-content-type-options"], "nosniff");
+    assert.equal(
+      response.headers()["strict-transport-security"],
+      "max-age=31536000",
+    );
+    assert.equal(response.headers()["cache-control"], "no-cache");
+  }
+  assert(requests.every((r) => r.startsWith(url) && !r.endsWith(".glb")));
+  await page.goto(url);
+  assert.equal(
+    await page.getByText("Why is my controller missing?").count(),
+    0,
+  );
+  await page.getByRole("link", { name: "FAQ", exact: true }).click();
+  await page.waitForURL(url + "faq");
+  await page
+    .getByRole("heading", { name: "Why is my controller missing?" })
+    .waitFor();
+  await page.getByRole("link", { name: "Terms", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(url + "terms");
+  await page.locator("footer").getByText("Privacy Policy").click();
+  await page.waitForURL(url + "privacy");
+  await page.getByRole("link", { name: "Tester", exact: true }).click();
+  await page.waitForURL(url);
+  for (const name of [
+    "unknown",
+    "assets/missing.js",
+    "missing.html",
+    "models/missing.glb",
+  ])
+    assert.equal((await page.request.get(url + name)).status(), 404, name);
+  for (const file of [
+    "models/dualsense.glb",
+    "models/xbox.glb",
+    "textures/grip-normal.png",
+    "reading.css",
+    "Studio.png",
+    "gamepad-x-ray.svg",
+    "robots.txt",
+    "THIRD-PARTY-NOTICES.md",
+    ...readdirSync("dist/assets").map((f) => "assets/" + f),
+  ]) {
+    const response = await page.request.get(url + file);
+    assert.equal(response.status(), 200, file);
+    const headers = response.headers();
+    assert.equal(
+      headers["cache-control"],
+      file.startsWith("assets/")
+        ? "public, max-age=31536000, immutable"
+        : "no-cache",
+      file + " " + headers["cache-control"],
+    );
+    const mime = {
+      js: /javascript/,
+      css: /text\/css/,
+      glb: /model\/gltf-binary|application\/octet-stream/,
+      svg: /image\/svg/,
+      png: /image\/png/,
+      woff2: /font\/woff2/,
+    }[file.split(".").at(-1)];
+    if (mime) assert.match(headers["content-type"], mime, file);
+  }
+  await page.close();
+  const live = await browser.newPage({
+    reducedMotion: "reduce",
+    viewport: { width: 390, height: 844 },
+  });
+  await live.addInitScript(() =>
+    Object.defineProperty(window, "WebGL2RenderingContext", {
+      value: undefined,
+    }),
+  );
+  const resources = [];
+  live.on("request", (req) => resources.push(req.url()));
+  await live.goto(url);
+  const guides = live.locator('header a[href="#guides"]');
+  await guides.waitFor();
+  for (const [width, height] of [
+    [320, 480],
+    [390, 844],
+    [540, 320],
+    [568, 320],
+    [620, 380],
+    [721, 700],
+    [1440, 900],
+  ]) {
+    await live.setViewportSize({ width, height });
+    assert(
+      await guides.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return [rect.left + 1, rect.right - 1].every(
+          (x) =>
+            document.elementFromPoint(x, rect.top + rect.height / 2) === el,
+        );
+      }),
+      "Guides at " + width,
+    );
+    for (const name of ["FAQ", "Terms"]) {
+      const link = live.getByRole("link", { name, exact: true });
+      assert.equal(await link.count(), 1);
+      assert(
+        await link.evaluate(
+          (el) =>
+            el.closest("footer") !== null &&
+            el.getBoundingClientRect().right <= innerWidth,
+        ),
+        name + " at " + width,
+      );
+    }
+  }
+  await live.setViewportSize({ width: 390, height: 844 });
+  await guides.focus();
+  await live.keyboard.press("Enter");
+  await live.waitForURL(url + "#guides");
+  await live.keyboard.press("Tab");
+  assert.equal(
+    await live.evaluate(() => document.activeElement.pathname),
+    "/ps5-controller-test",
+  );
+  assert(
+    resources.every((r) => r.startsWith(url) && !r.match(/\.glb$|\/Scene-/)),
+  );
+  console.log(
+    "PASS no-JS navigation, mobile guides, 404s, response headers, cache, MIME and no-WebGL loading",
+  );
+});

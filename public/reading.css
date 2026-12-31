@@ -1,0 +1,107 @@
+body {
+  background: #030303;
+  margin: 0;
+  color: #f5f1e8;
+}
+.reading {
+  font-family: system-ui, sans-serif;
+  box-sizing: border-box;
+  margin: auto;
+  width: min(100%, 48rem);
+  padding: clamp(2rem, 6vw, 5rem) 6%;
+  padding-inline: min(6%, 2rem);
+  font-size: 1.06rem;
+  line-height: 1.68;
+  overflow-wrap: anywhere;
+  height: auto;
+}
+.reading h1,
+.reading h2,
+.reading h3 {
+  line-height: 1.2;
+  margin: 1.65em 0 0.5em;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+.reading h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+  margin-top: 1em;
+}
+.reading h2 {
+  font-size: 1.55rem;
+}
+.reading h3 {
+  font-size: 1.16rem;
+}
+.reading p,
+.reading li {
+  color: #d1cbbf;
+  font-size: inherit;
+  margin: 0.8em 0;
+  letter-spacing: normal;
+}
+.reading li::marker {
+  color: #f7d794;
+}
+.reading a,
+.tester-links a {
+  color: #f7d794;
+  text-underline-offset: 0.25em;
+}
+.reading a:hover,
+.tester-links a:hover {
+  color: #fff2cf;
+}
+.reading a:focus-visible,
+.tester-links a:focus-visible {
+  outline: 2px solid #ffe8b0;
+  outline-offset: 4px;
+}
+.reading nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.4rem;
+}
+.reading nav a,
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.wordmark {
+  gap: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+footer.reading {
+  border-top: 1px solid #46361d;
+  padding-block: 1.5rem 3rem;
+  font-size: 0.91rem;
+}
+footer.reading p {
+  color: #b2ab9e;
+}
+#guides {
+  outline: none;
+}
+#guides h2:first-child {
+  margin-top: 0;
+}
+.boot {
+  display: none;
+}
+@media (scripting: enabled) {
+  .boot {
+    display: block;
+    position: relative;
+    height: 100dvh;
+  }
+  .boot + .reading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    padding: 0;
+    clip-path: inset(50%);
+  }
+}
