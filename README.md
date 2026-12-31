@@ -91,7 +91,7 @@ To regenerate, use the correct source project and run blender/scripts/build.py f
 
 ### Studio assets
 
-Both builds generate a shared 512 × 256 linear HDR panorama at `src/rendering/studio.hdr`. Blender packs the environment into each project. Vite fingerprints the same panorama for Three.js, which prefilters it for material reflections. The direct lights remain available if the panorama fails to load.
+Both builds generate a shared 512 × 256 linear HDR panorama at `src/rendering/studio.hdr`. Blender packs the environment into each project. Vite fingerprints the same panorama for Three.js, which prefilters it for material reflections. The loader waits for the panorama or falls back to direct lighting if it fails or stalls for six active seconds. A late panorama cannot change the lighting mid-intro. After shader compilation, the loader checks GPU completion and frame pacing with the full particle pass. The intro starts from its opening pose after warm-up. Slow devices can step down in quality before the reveal. The lowest tier can proceed even below the target frame rate.
 
 The GLBs embed 256 × 256 tiling resin, roughness and grip maps. Each shell also uses a 512 × 384 contact map on its second UV set. The bake samples socket occlusion and short shadows around the controls at rest. Moving sticks and levers are excluded. Rerun the matching Blender build after moving controls or editing the shell. Rebuild both projects when changing shared materials or lighting.
 

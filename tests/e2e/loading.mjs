@@ -8,6 +8,11 @@ await runBrowser(async (browser, url) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const count = { dualsense: 0, xbox: 0 };
+  const studio = Promise.withResolvers();
+  await page.route("**/studio-*.hdr", async (route) => {
+    await studio.promise;
+    await route.continue();
+  });
   const gates = {
     dualsense: Promise.withResolvers(),
     xbox: Promise.withResolvers(),
@@ -19,6 +24,15 @@ await runBrowser(async (browser, url) => {
     await route.continue();
   });
   await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const poll = gl.clientWaitSync;
+    gl.clientWaitSync = function (...args) {
+      if (window.holdGpu) {
+        window.gpuWaiting = true;
+        return this.TIMEOUT_EXPIRED;
+      }
+      return poll.apply(this, args);
+    };
     const decode = window.createImageBitmap.bind(window);
     const held = Promise.withResolvers();
     window.finishDecode = held.resolve;
@@ -77,8 +91,26 @@ await runBrowser(async (browser, url) => {
     .waitFor();
   assert.equal(await meter.getAttribute("aria-valuenow"), "2");
   assert.equal(await page.locator(".world.lit").count(), 0);
-  await page.evaluate(() => window.finishDecode());
+  await page.evaluate(() => {
+    window.holdGpu = true;
+    window.finishDecode();
+  });
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Rendering controller" })
+    .waitFor();
+  assert.equal(await page.locator(".world.lit").count(), 0);
+  assert.equal(await meter.getAttribute("aria-valuenow"), "3");
+  await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(() => !!window.gpuWaiting), false);
+  studio.resolve();
+  await page.waitForFunction(() => window.gpuWaiting);
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator(".world.lit").count(), 0);
+  assert.equal(await button("Use 2D").isVisible(), true);
+  await page.evaluate(() => (window.holdGpu = false));
   await page.locator(".world.lit").waitFor();
+  console.log("PASS loader stays through lighting and a delayed GPU frame");
   await page.waitForTimeout(1100);
   await shot("reveal");
   await button("Xbox").click();
@@ -141,6 +173,8 @@ await runBrowser(async (browser, url) => {
   await setHidden(false);
   await page.getByText(/2D selected/).waitFor();
   assert.equal(await page.locator(".flatpad").count(), 1);
+  // The direct light rig should still support a full retry without HDR.
+  await page.route("**/studio-*.hdr", (route) => route.abort());
   await page.addInitScript(() => {
     window.broken = true;
   });
