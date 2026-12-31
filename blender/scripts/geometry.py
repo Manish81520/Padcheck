@@ -125,6 +125,19 @@ def plate(name,xy,h,bev,material,pos,parent=root):
 def rr(w,h,r,bot=1,steps=8):
     return [((sx*(w/2-r)+r*cos(k*pi/2+t*pi/(2*steps)))*(bot if sy<0 else 1),sy*(h/2-r)+r*sin(k*pi/2+t*pi/(2*steps))) for k,(sx,sy) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]) for t in range(steps+1)]
 
+# Identical position indicators on both layouts. The arc points toward
+# the outside of the face cluster and follows the curvature of the cap.
+def face_index(cap,angle,height,falloff):
+    r=.316
+    arc=[angle+(i-12)*pi/48 for i in range(25)]
+    line('Position arc',[(r*cos(t),r*sin(t),height+.01-falloff*r*r) for t in arc],.032,ink,cap)
+    spin('Position dot',[(.079,-.015),(.079,.009),(.069,.021),(.052,.025)],ink,(0,0,height),cap,n=24)
+
+def home_icon(cap,scale,height,falloff):
+    outline=[(-.222,.074),(0,.245),(.222,.074),(.222,-.163),(.072,-.163),(.072,-.02),(-.072,-.02),(-.072,-.163),(-.222,-.163)]
+    points=[(x*scale,y*scale,height-falloff*scale*scale*(x*x+y*y)) for x,y in outline]
+    line('Home crest',points,.023*scale,ink,cap,True)
+
 def make_stick(x,y,side):
     spin('Stick well '+side,[(1.49,.74),(1.49,1.016),(1.47,1.14),(1.4,1.222),(1.31,1.26),(1.19,1.26),(1.13,1.224),(1.09,1.1),(.97,1.078)],core,(x,y,0))
     ring('Bezel '+side,1.317,.025,gold,(x,y,1.253))

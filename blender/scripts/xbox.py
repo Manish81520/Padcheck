@@ -64,30 +64,18 @@ for s,side in [(-1,'Left'),(1,'Right')]:
 nexus=spin('Button_Xbox',[(.74,-.095),(.734,.066),(.68,.164),(.57,.205),(.38,.235),(.165,.252)],glass,(0,3.55,1.25))
 ring('Crown bezel',.788,.043,rim,(0,3.55,1.262))
 ring('Nexus_light',.706,.021,led,(0,0,.12),nexus)
-for s in [-1,1]:
-    line('Nexus mark',[(s*x,y,.277-.188*(x*x+y*y))for x,y in [(-.391,.43),(-.27,.405),(-.096,.292),(.11,.096),(.302,-.128),(.421,-.381)]],.068,ink,nexus)
+home_icon(nexus,1.44,.263,.19)
 share=plate('Button_Share',rr(1.03,.595,.29),.27,.11,glass,(0,.304,1.224))
 line('Tray',[(-.18,.05,.14),(-.18,-.123,.14),(.18,-.123,.14),(.18,.05,.14)],.018,ink,share)
 line('Upload',[(0,-.03,.14),(0,.17,.14)],.018,ink,share)
 line('Arrow',[(-.09,.077,.14),(0,.173,.14),(.09,.077,.14)],.018,ink,share)
-def arc(x,y,r,a,b):
-    return [(x+r*cos(a+(b-a)*i/16),y+r*sin(a+(b-a)*i/16))for i in range(17)]
-glyphs={'A':[[(-.227,-.29),(0,.292),(.227,-.29)],[(-.15,-.10),(.15,-.10)]],
- 'B':[[(-.155,-.286),(-.155,.286),*arc(.044,.146,.14,pi/2,-pi/2),(-.155,.006)],[(-.155,.006),*arc(.057,-.14,.146,pi/2,-pi/2),(-.155,-.286)]],
- 'X':[[(-.205,.28),(.205,-.28)],[(.205,.28),(-.205,-.28)]],
- 'Y':[[(-.229,.286),(0,-.012),(.229,.286)],[(0,-.012),(0,-.288)]]}
 for k,label in enumerate('BYXA'):
     a=k*pi/2;x,y=4.33+1.492*cos(a),1.51+1.452*sin(a)
     height=1.15 if k!=0 else 1.106
     spin('Socket '+label,[(.682,-.106),(.692,.018),(.67,.064),(.61,.067)],black,(x,y,height))
     ring('Gilded seat '+label,.658,.017,gold,(x,y,height+.059))
     cap=spin('Button_'+label,[(.59,-.111),(.596,.16),(.593,.235),(.585,.285),(.572,.315),(.552,.34),(.513,.37),(.461,.396),(.307,.433),(.161,.45),(.04,.456)],glass,(x,y,height))
-    for path in glyphs[label]:
-        curve=[]
-        for a,b in zip(path,path[1:]):
-            m=max(1,int(math.dist(a,b)*20))
-            curve.extend([(a[0]+(b[0]-a[0])*j/m,a[1]+(b[1]-a[1])*j/m) for j in range(m)])
-        line('Inlay '+label,[(x,y,.465-.29*(x*x+y*y))for x,y in curve+[path[-1]]],.037,ink,cap)
+    face_index(cap,a,.456,.29)
 # Faceted, concave eight-way dish. Directional sectors pivot at the centre.
 x,y=-2.53,-1.117
 spin('DPad seat',[(1.55,1.04),(1.54,1.17),(1.49,1.218),(1.373,1.198)],black,(x,y,0))
