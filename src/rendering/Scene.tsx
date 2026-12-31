@@ -73,16 +73,17 @@ export default function Scene({ layout, onError, onProgress }: Props) {
         camera={{ position: [0, 0, 40], near: 0.2, far: 120, fov: 31 }}
         gl={{ antialias: true, alpha: true }}
       >
-        <Studio />
-        {scene && (
-          <Controller
-            layout={layout}
-            scene={scene}
-            tap={tap}
-            onReady={() => onProgress({ stage: 4 })}
-            onFailure={() => onError("3D rendering unavailable.")}
-          />
-        )}
+        <Studio>
+          {scene && (
+            <Controller
+              layout={layout}
+              scene={scene}
+              tap={tap}
+              onReady={() => onProgress({ stage: 4 })}
+              onFailure={() => onError("3D rendering unavailable.")}
+            />
+          )}
+        </Studio>
       </Canvas>
     </div>
   );

@@ -4,6 +4,7 @@ import { Guides } from "./Guides";
 import { Propagation } from "./Propagation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
+import { RenderWarmup } from "./renderWarmup";
 import { QualityBudget } from "./quality";
 import * as T from "three";
 import { CameraDirector } from "./CameraDirector";
@@ -62,13 +63,16 @@ export function Controller({
   }, [serial, reduced, rig]);
   const ready = useRef({ onReady, onFailure });
   ready.current = { onReady, onFailure };
-  const compiled = useRef<"waiting" | "draw" | "ready" | "live">("waiting");
+  // This scene requires WebGL 2. Unsupported contexts use the 2D view.
+  const context = gl.getContext() as WebGL2RenderingContext;
+  const warmup = useRef<RenderWarmup | null>(null);
+  const live = useRef(false);
   useEffect(() => {
     let active = true;
-    compiled.current = "waiting";
+    live.current = false;
     gl.compileAsync(scene, camera, glScene).then(
       () => {
-        if (active) compiled.current = "draw";
+        if (active) warmup.current = new RenderWarmup(context);
       },
       () => {
         if (active) ready.current.onFailure();
@@ -76,15 +80,34 @@ export function Controller({
     );
     return () => {
       active = false;
-      compiled.current = "waiting";
+      warmup.current?.dispose();
+      warmup.current = null;
     };
   }, [scene, glScene, camera, gl]);
   useFrame(({ pointer }, delta) => {
-    // The previous render submitted the model and its textures to this context.
-    if (compiled.current === "draw") compiled.current = "ready";
-    else if (compiled.current === "ready" && !gl.getContext().isContextLost()) {
-      compiled.current = "live";
-      ready.current.onReady();
+    if (warmup.current && quality === perf.level) {
+      const result = warmup.current.poll(delta, document.hidden, quality);
+      if (result !== "wait") {
+        warmup.current.dispose();
+        warmup.current = null;
+        if (result === "failed") {
+          ready.current.onFailure();
+          return;
+        }
+        if (result === "lower") {
+          perf.level--;
+          adjust(perf.level);
+          warmup.current = new RenderWarmup(context);
+        } else {
+          live.current = true;
+          if (state().stage === "intro") {
+            director.move(group.current, rig, camera as T.PerspectiveCamera);
+            fx.clock = 0;
+            delta = 0;
+          }
+          ready.current.onReady();
+        }
+      }
     }
     const dt = Math.min(0.06, delta),
       s = state(),
@@ -92,7 +115,11 @@ export function Controller({
     if (!reduced)
       fx.clock += Math.min(0.24, delta) * (s.stage === "drift" ? 0.12 : 1);
     const time = fx.clock;
-    fx.reveal = s.stage === "intro" && !reduced ? Math.min(1, time * 0.43) : 1;
+    // Exercise the full particle pass while the intro is still covered.
+    fx.reveal =
+      live.current && s.stage === "intro" && !reduced
+        ? Math.min(1, time * 0.43)
+        : 1;
     director.update(cam, group.current, size.width, size.height);
     const p = director.progress.t;
     if (p === 1 && pendingFocus.current !== null) {
@@ -187,7 +214,7 @@ export function Controller({
       Math.max(0, 1 - pulse * 1.6) * 32 +
       raw.beat * 22;
     // Ignore the initial upload and shader compilation when measuring playback.
-    if (compiled.current !== "live") return;
+    if (!live.current) return;
     const next = perf.sample(delta, document.hidden);
     if (next !== quality) adjust(next);
   });

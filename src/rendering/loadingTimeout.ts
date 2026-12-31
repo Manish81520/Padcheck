@@ -3,7 +3,7 @@ export const contextLost = "Graphics connection lost.";
 
 // Only count time the browser could spend loading and rendering. A laptop
 // can sleep without a visibility event, then run overdue timers on wake.
-export function watchLoadingTimeout(expire: () => void) {
+export function watchLoadingTimeout(expire: () => void, limitMs = 12000) {
   let timer: number | undefined;
   function restart() {
     window.clearInterval(timer);
@@ -19,7 +19,7 @@ export function watchLoadingTimeout(expire: () => void) {
         return;
       }
       elapsed += gap;
-      if (elapsed >= 12000) {
+      if (elapsed >= limitMs) {
         stop();
         expire();
       }
