@@ -5,7 +5,7 @@ export function createSimulation(
 ) {
   let simulate = -1;
   let rotateAngle = 0;
-  const taps = new Map<number, number>();
+  const taps = new Map<number, { end: number; sampled: boolean }>();
   function reset() {
     simulate = -1;
     rotateAngle = 0;
@@ -13,16 +13,20 @@ export function createSimulation(
   }
   function tap(id: number) {
     if (!state().demo) return;
-    if (state().stage === "button") taps.set(id, now() + 240);
+    if (state().stage === "button")
+      taps.set(id, { end: now() + 240, sampled: false });
     else if (simulate < 0) simulate = now();
   }
 
   function update(t: number, moves: number) {
     const s = state(),
       i = s.focus;
-    for (const [k, end] of taps) {
-      raw.keys[k] = Number(t < end);
-      if (t >= end) taps.delete(k);
+    // A slow software-rendered frame can outlast an entire demo tap.
+    for (const [k, tap] of taps) {
+      const down = !tap.sampled || t < tap.end;
+      raw.keys[k] = Number(down);
+      tap.sampled = true;
+      if (!down) taps.delete(k);
     }
     if (simulate < 0) return;
     const u = Math.min(1, (t - simulate) / 1700),

@@ -33,6 +33,7 @@ export function Controller({
     spot = useRef<T.PointLight>(null!),
     glow = useRef<T.Mesh>(null!),
     wave = useRef<T.Mesh>(null!);
+  const pendingFocus = useRef<number | null>(null);
   const director = useMemo(() => new CameraDirector(), []);
   const serial = useSession((s) => s.serial),
     reduced = useSession((s) => s.reduced);
@@ -44,6 +45,8 @@ export function Controller({
     [quality, setDpr, size.width],
   );
   useEffect(() => {
+    delete gl.domElement.dataset.focusedButton;
+    pendingFocus.current = state().stage === "button" ? state().focus : null;
     director.move(group.current, rig, camera as T.PerspectiveCamera);
     return () => {
       director.transition?.kill();
@@ -80,10 +83,14 @@ export function Controller({
       cam = camera as T.PerspectiveCamera;
     if (!reduced)
       fx.clock += Math.min(0.24, delta) * (s.stage === "drift" ? 0.12 : 1);
-    const time = fx.clock,
-      p = director.progress.t;
+    const time = fx.clock;
     fx.reveal = s.stage === "intro" && !reduced ? Math.min(1, time * 0.43) : 1;
     director.update(cam, group.current, size.width, size.height);
+    const p = director.progress.t;
+    if (p === 1 && pendingFocus.current !== null) {
+      gl.domElement.dataset.focusedButton = String(pendingFocus.current);
+      pendingFocus.current = null;
+    }
     const f = director.focus;
     scene.position.copy(f).multiplyScalar(-1);
     const fly = s.stage === "connect" || s.stage === "intro";

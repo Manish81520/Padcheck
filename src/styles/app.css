@@ -515,7 +515,7 @@ main:has(.result) .world:after {
     padding-inline: 16px;
   }
 }
-@media (max-height: 650px) and (max-width: 720px) {
+@media (max-height: 650px) and (min-width: 540px) and (max-width: 720px) {
   .layouts {
     top: 9px;
   }
@@ -709,7 +709,7 @@ main:has(.devices) .devices {
     top: 45%;
   }
 }
-@media (max-width: 720px) and (max-height: 650px) {
+@media (min-width: 540px) and (max-width: 720px) and (max-height: 650px) {
   .home .display-status:not(.opening) {
     top: 54px;
   }
@@ -732,4 +732,44 @@ main:has(.devices) .devices {
   .intro .world.lit:before {
     display: none;
   }
+}
+.header-start,
+.tester-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.tester-links {
+  pointer-events: auto;
+  font-size: 14px;
+}
+.tester-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (max-width: 720px) {
+  .header-start,
+  .tester-links {
+    gap: clamp(9px, 3.5vw, 16px);
+  }
+  .tester-links {
+    font-size: 13px;
+  }
+}
+@media (max-width: 330px),
+  (min-width: 540px) and (max-width: 619px) and (max-height: 650px) {
+  .home header {
+    left: 2vw;
+    right: 2vw;
+  }
+  .header-start,
+  .tester-links {
+    gap: 8px;
+  }
+}
+
+/* Keep Space, gamepad activation and focus changes inside an active run. */
+#root:has(main.testing):not(:has(.result)) ~ .reading {
+  display: none;
 }

@@ -8,7 +8,6 @@ function profile(
   center: string[],
   extra: [string, string],
   lights: string[],
-  symbols = faces,
 ) {
   const labels = [
     ...faces,
@@ -20,8 +19,8 @@ function profile(
     ...extra,
   ];
   const prompts = [
-    symbols[0] + " to begin",
-    ...symbols.slice(1),
+    faces[0] + " to begin",
+    ...faces.slice(1),
     ...shoulders,
     ...center,
     "the left stick",
@@ -30,7 +29,7 @@ function profile(
     "↓",
     "←",
     "→",
-    labels[16],
+    labels[16] === "Xbox" ? "Guide" : labels[16],
     labels[17] === "Touchpad" ? "the touchpad" : labels[17],
   ];
   const names = [
@@ -52,7 +51,6 @@ export const layouts = {
     ["Create", "Options"],
     ["Home", "Touchpad"],
     ["LED_Left", "LED_Right"],
-    ["×", "○", "□", "△"],
   ),
   xbox: profile(
     "Xbox",

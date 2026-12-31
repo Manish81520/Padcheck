@@ -8,14 +8,6 @@ import "../styles/app.css";
 import { run, connect } from "./session";
 import { audio } from "../shared/cues";
 import { Instructions } from "../features/Instructions";
-if (window.WebGL2RenderingContext) {
-  const preload = document.createElement("link");
-  preload.rel = "preload";
-  preload.as = "fetch";
-  preload.crossOrigin = "anonymous";
-  preload.href = "/models/dualsense.glb";
-  document.head.append(preload);
-}
 function App() {
   const s = useSession(),
     intro = s.stage === "intro";
@@ -38,8 +30,15 @@ function App() {
     >
       <Display />
       <header>
-        <div className="brand">
-          <Mark alt="Gamepad X-Ray" />
+        <div className="header-start">
+          <div className="brand">
+            <Mark alt="Gamepad X-Ray" />
+          </div>
+          {s.stage === "connect" && (
+            <nav className="tester-links" aria-label="Information">
+              <a href="#guides">Guides</a>
+            </nav>
+          )}
         </div>
         <div className="tools">
           <button

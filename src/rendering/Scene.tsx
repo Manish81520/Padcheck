@@ -6,6 +6,11 @@ import { tap } from "../app/session";
 import { useLayoutEffect, useState, useRef } from "react";
 import type { Layout } from "../domain/layouts";
 import {
+  contextLost,
+  loadingTimeout,
+  watchLoadingTimeout,
+} from "./loadingTimeout";
+import {
   cachedModel,
   watchModel,
   cancelPending,
@@ -26,7 +31,7 @@ export default function Scene({ layout, onError, onProgress }: Props) {
     const el = host.current!;
     const lost = (event: Event) => {
       event.preventDefault();
-      callbacks.current.onError("Graphics connection lost.");
+      callbacks.current.onError(contextLost);
     };
     const unsupported = () => callbacks.current.onError("WebGL 2 unavailable.");
     el.addEventListener("webglcontextcreationerror", unsupported, true);
@@ -38,23 +43,24 @@ export default function Scene({ layout, onError, onProgress }: Props) {
     };
   }, []);
   useLayoutEffect(() => {
-    let timer: number;
+    let cancelTimeout: (() => void) | undefined;
     const stop = watchModel(
       layout,
       (step) => {
-        clearTimeout(timer);
+        cancelTimeout?.();
         if (step.stage < 3)
-          timer = window.setTimeout(() => {
+          cancelTimeout = watchLoadingTimeout(() => {
+            stop();
             cancelPending(layout);
-            callbacks.current.onError("3D loading timed out.");
-          }, 12000);
+            callbacks.current.onError(loadingTimeout);
+          });
         callbacks.current.onProgress(step);
       },
       (scene) => setModel({ layout, scene }),
       () => callbacks.current.onError("3D model unavailable."),
     );
     return () => {
-      clearTimeout(timer);
+      cancelTimeout?.();
       stop();
     };
   }, [layout]);

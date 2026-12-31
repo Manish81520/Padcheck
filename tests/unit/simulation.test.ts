@@ -4,6 +4,21 @@ import { createState } from "../../src/app/state";
 import { Circle } from "../../src/domain/analyzers";
 
 describe("demo simulation", () => {
+  it("samples D-pad down and release even when the first frame is late", () => {
+    const store = createState();
+    store.set({ demo: true, stage: "button", focus: 12 });
+    const sim = createSimulation(store, () => 0);
+    sim.tap(12);
+    sim.update(800, 0);
+    expect(store.raw.keys[12]).toBe(1);
+    sim.update(816, 0);
+    expect(store.raw.keys[12]).toBe(0);
+    sim.tap(12);
+    sim.reset();
+    sim.update(900, 0);
+    expect(store.raw.keys[12]).toBe(0);
+  });
+
   it("returns enough rotate points for a full stick circle", () => {
     const store = createState();
     store.set({

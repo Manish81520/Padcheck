@@ -19,6 +19,7 @@ export class CameraDirector {
   to = new T.Quaternion();
   progress = { t: 1 };
   distance = 36;
+  private started = 0;
   transition?: gsap.core.Tween;
   move(group: T.Group, rig: Rig, cam: T.PerspectiveCamera) {
     const { focus, stage, reduced } = state();
@@ -93,8 +94,10 @@ export class CameraDirector {
       initial ? 0 : lift,
     );
     this.transition?.kill();
-    this.progress.t = 0;
+    this.progress.t = reduced ? 1 : 0;
+    this.started = performance.now();
     this.transition = gsap.to(this.progress, {
+      paused: true,
       t: 1,
       duration: reduced
         ? 0
@@ -112,6 +115,10 @@ export class CameraDirector {
     width: number,
     height: number,
   ) {
+    // Drive only this tween from elapsed time. Global GSAP lag smoothing can
+    // stretch a one-second move across dozens of slow software-rendered frames.
+    if (this.progress.t < 1)
+      this.transition?.time((performance.now() - this.started) / 1000);
     const t = this.progress.t;
     group.quaternion.slerpQuaternions(this.from, this.to, t);
     this.focus.lerpVectors(this.start, this.end, t);

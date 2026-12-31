@@ -3,6 +3,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -10,6 +11,11 @@ import {
 import { layouts } from "../domain/layouts";
 import { Loading } from "./Loading";
 import type { LoadingStep } from "../rendering/models";
+import {
+  contextLost,
+  loadingTimeout,
+  watchLoadingTimeout,
+} from "../rendering/loadingTimeout";
 import { raw, set, state, tap, useSession } from "../app/session";
 const createScene = () => lazy(() => import("../rendering/Scene"));
 class SceneBoundary extends Component<{
@@ -90,7 +96,8 @@ function FlatPad() {
           x += 2;
           y += 43;
         }
-        const label = layouts[layout].labels[i];
+        const profile = layouts[layout];
+        const label = i === 16 ? profile.prompts[i] : profile.labels[i];
         const active =
           focus === i ||
           (stage === "drift" && (i === 10 || i === 11)) ||
@@ -104,11 +111,7 @@ function FlatPad() {
             style={{ left: x + "%", top: y + "%" }}
             onClick={() => tap(i)}
           >
-            {i < 4
-              ? layouts[layout].prompts[i].split(" ")[0]
-              : i >= 12 && i < 16
-                ? layouts[layout].prompts[i]
-                : label}
+            {i >= 12 && i < 16 ? profile.prompts[i] : label}
           </button>
         );
       })}
@@ -145,10 +148,8 @@ export function Display() {
       shown.current.add(layout);
       return;
     }
-    if (step.stage === 0 || step.stage === 3) {
-      const timer = setTimeout(() => fail("3D loading timed out."), 12000);
-      return () => clearTimeout(timer);
-    }
+    if (step.stage === 0 || step.stage === 3)
+      return watchLoadingTimeout(() => fail(loadingTimeout));
   }, [layout, error, loading, step.stage, attempt]);
   function retryScene() {
     shown.current.delete(layout);
@@ -157,6 +158,22 @@ export function Display() {
     fail("");
     retry((i) => i + 1);
   }
+  // Restore only transient failures. A deliberate choice of 2D must stick.
+  const resume = useEffectEvent(() => {
+    if (!document.hidden && (error === loadingTimeout || error === contextLost))
+      retryScene();
+  });
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) resume();
+    };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, []);
   return (
     <>
       <div className={"world " + (ready ? "lit" : "")}>
