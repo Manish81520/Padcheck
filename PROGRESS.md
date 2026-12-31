@@ -88,3 +88,14 @@ Separate Playwright lab, localhost without network throttling, DPR 2, desktop 12
 Event Timing sampled demo start and Space only. Neither this proxy nor Lighthouse TBT establishes field INP. The LCP ≤2.5 s, INP ≤200 ms and CLS ≤0.1 goals need field data. Heap snapshots are sensitive to GC. Check sustained use on physical mobile devices.
 
 **Release held.** Await human approval, legal review, real origin, protected-branch CI, staging and production edge checks, monitoring setup, indexing verification and physical USB/Bluetooth matrix. No commit, push or deployment.
+
+## Connection screen GPU usage
+
+The settled connection screen targets 30 FPS for ambient motion and stops continuous rendering with reduced motion or when offscreen. The intro, camera moves and diagnostics retain full-rate rendering. Intentional pauses and idle frames are excluded from adaptive quality decisions. Gamepad polling runs independently.
+
+Chrome 159 on Apple M5 at 1280 × 800, device scale 2, before and after the change with the same profile script
+
+- Normal idle dropped from 4,380 to 2,190 WebGL draw calls per second. Both runs used a 1,920-pixel-wide drawing buffer and 73 calls per idle frame.
+- Reduced-motion idle dropped from 4,380 to zero calls per second. The intro, pointer response and diagnostic close-up measured 60 FPS in both runs.
+- Both simulated controllers woke the static view and advanced on the first press and release. While static, each layout recorded 36 gamepad polls in 600 ms.
+- These counts measure rendering work. Windows integrated GPU utilization and physical USB/Bluetooth behavior still need on-device verification.

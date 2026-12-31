@@ -30,15 +30,21 @@ await runBrowser(async (browser, url) => {
     window.metrics = () => {
       const f = frames.splice(0);
       if (f.length < 2) return null;
-      const steps = f
+      // Measure actual WebGL submissions, including deliberate skipped refreshes.
+      const duration = f.at(-1)[0] - f[0][0];
+      const rendered = f.slice(1).filter(([, count]) => count > 0);
+      const steps = rendered
         .slice(1)
-        .map(([t], i) => t - f[i][0])
+        .map(([t], i) => t - rendered[i][0])
         .sort((a, b) => a - b);
-      const sizes = f.map((x) => x[1]).sort((a, b) => a - b);
+      const sizes = rendered.map((x) => x[1]).sort((a, b) => a - b);
       return {
-        fps: +((1000 * steps.length) / (f.at(-1)[0] - f[0][0])).toFixed(1),
-        p95: Math.round(steps[Math.floor(0.95 * steps.length)]),
-        draws: sizes[Math.floor(f.length / 2)],
+        fps: +((1000 * rendered.length) / duration).toFixed(1),
+        p95: Math.round(steps[Math.floor(0.95 * steps.length)] ?? 0),
+        draws: sizes[Math.floor(sizes.length / 2)] ?? 0,
+        drawsPerSecond: Math.round(
+          (1000 * rendered.reduce((sum, [, n]) => sum + n, 0)) / duration,
+        ),
         width: document.querySelector("canvas")?.width,
         heapMB: Math.round(performance.memory.usedJSHeapSize / 1e6),
       };
@@ -70,7 +76,22 @@ await runBrowser(async (browser, url) => {
   await measure("intro", 3800);
   await page.screenshot({ path: "tests/shots/intro.png", scale: "css" });
   await btn("Xbox").waitFor();
-  await measure("connection", 4500);
+  await page.waitForTimeout(2200);
+  await measure("connection idle", 4500);
+  await page.screenshot({
+    path: "tests/shots/connection-idle.png",
+    scale: "css",
+  });
+  await page.mouse.move(800, 300);
+  await measure("pointer response", 500);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForTimeout(2200);
+  await measure("reduced motion idle", 2000);
+  await page.screenshot({
+    path: "tests/shots/connection-static.png",
+    scale: "css",
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   for (let i = 0; i < 3; i++) {
     for (const layout of ["Xbox", "PS5 DualSense"]) {
       await btn(layout).click();

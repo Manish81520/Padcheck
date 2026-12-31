@@ -40,7 +40,7 @@ npm audit --omit=dev
 npm audit
 ```
 
-The browser scripts launch and stop a local Vite production preview with the shared header rules from `scripts/host.mjs`. Set `PADCHECK_CHANNEL=chrome` for an installed Chrome. Captures go to ignored `tests/shots/`. The profile uses normal motion, 1280 × 800 at device scale 2 and three Xbox/DualSense round trips. The regression suite exercises normal and reduced motion and checks downloads, retry, context loss, keyboard control and a narrow viewport. Browser fixtures and Playwright demos cannot verify motors, USB report formats or wireless behavior. See PROGRESS.md for measured results.
+The browser scripts launch and stop a local Vite production preview with the shared header rules from `scripts/host.mjs`. Set `PADCHECK_CHANNEL=chrome` for an installed Chrome. Captures go to ignored `tests/shots/`. The profile measures WebGL frames and draw calls at 1280 × 800 with device scale 2. It covers the intro, normal and reduced-motion idle, pointer response, three Xbox/DualSense round trips and a diagnostic close-up. The regression suite exercises normal and reduced motion and checks downloads, retry, context loss, keyboard control and a narrow viewport. Browser fixtures and Playwright demos cannot verify motors, USB report formats or wireless behavior. See PROGRESS.md for measured results.
 
 ## Code layout
 
