@@ -3,6 +3,25 @@ import { readdirSync } from "node:fs";
 import { runBrowser } from "./launch.mjs";
 import { slugs } from "../../scripts/host.mjs";
 
+async function checkTypography(page) {
+  await page.evaluate(() => document.fonts.ready);
+  assert(
+    await page.evaluate(() =>
+      [...document.fonts].some(
+        (font) =>
+          font.family.includes("Exo 2 Variable") && font.status === "loaded",
+      ),
+    ),
+    "Exo 2 loaded on " + page.url(),
+  );
+  const families = await page
+    .locator("h1, h2, h3, p, .reading a, .reading li, .demo")
+    .evaluateAll((elements) =>
+      elements.map((el) => getComputedStyle(el).fontFamily),
+    );
+  for (const family of families) assert.match(family, /^"?Exo 2 Variable/);
+}
+
 await runBrowser(async (browser, url) => {
   const page = await browser.newPage({
     javaScriptEnabled: false,
@@ -14,6 +33,7 @@ await runBrowser(async (browser, url) => {
     const response = await page.goto(url + slug);
     assert.equal(response.status(), 200);
     assert.equal(await page.locator("h1").count(), 1);
+    await checkTypography(page);
     const info = page.getByRole("contentinfo");
     for (const name of ["FAQ", "Terms"]) {
       const link = info.getByRole("link", { name, exact: true });
@@ -122,6 +142,7 @@ await runBrowser(async (browser, url) => {
     name: "Scroll to controller guides",
   });
   await guides.waitFor();
+  await checkTypography(live);
   assert.equal(await live.locator('header a[href="#guides"]').count(), 0);
   for (const [width, height] of [
     [320, 480],
@@ -134,21 +155,22 @@ await runBrowser(async (browser, url) => {
   ]) {
     await live.setViewportSize({ width, height });
     await live.evaluate(() => window.scrollTo(0, 0));
-    // On short screens the connection controls extend below the fold.
-    if (height <= 550)
-      await guides.evaluate((el) => el.scrollIntoView({ block: "center" }));
     assert(
       await guides.evaluate((el) => {
         const rect = el.getBoundingClientRect();
+        const fullscreen = document
+          .querySelector('[aria-label="Fullscreen"]')
+          .getBoundingClientRect();
         const demo = document.querySelector(".demo").getBoundingClientRect();
         return (
-          rect.top > demo.bottom &&
-          rect.bottom <= innerHeight &&
+          Math.abs(rect.right - fullscreen.right) < 1 &&
+          Math.abs(innerHeight - rect.bottom - fullscreen.top) < 2 &&
+          rect.left > demo.right &&
           rect.width >= 44 &&
           rect.height >= 44 &&
           el.contains(
             document.elementFromPoint(
-              innerWidth / 2,
+              rect.left + rect.width / 2,
               rect.top + rect.height / 2,
             ),
           )
@@ -170,9 +192,22 @@ await runBrowser(async (browser, url) => {
     }
   }
   await live.setViewportSize({ width: 390, height: 844 });
+  const arrow = live.locator(".guide-link");
+  const glow = () =>
+    arrow.evaluate((el) => getComputedStyle(el, "::before").animationName);
+  assert.equal(await glow(), "none");
+  await live.emulateMedia({ reducedMotion: "no-preference" });
+  assert.equal(await glow(), "guide-glow");
+  await live.evaluate(() => window.scrollTo(0, 12));
+  await arrow.waitFor({ state: "hidden" });
+  assert(await arrow.evaluate((el) => el.inert));
+  await live.evaluate(() => window.scrollTo(0, 0));
+  await guides.waitFor();
+  await live.emulateMedia({ reducedMotion: "reduce" });
   await guides.focus();
   await live.keyboard.press("Enter");
   await live.waitForURL(url + "#guides");
+  await arrow.waitFor({ state: "hidden" });
   await live.keyboard.press("Tab");
   assert.equal(
     await live.evaluate(() => document.activeElement.pathname),

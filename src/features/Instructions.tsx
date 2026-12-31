@@ -23,6 +23,23 @@ export function Instructions() {
     { stage, phase, demo } = s,
     test = !["intro", "connect", "result"].includes(stage);
   const heading = useRef<HTMLHeadingElement>(null);
+  const guideLink = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const link = guideLink.current;
+    if (!link) return;
+    const main = link.closest("main");
+    const sync = () => {
+      const scrolled = window.scrollY > 0 || (main?.scrollTop ?? 0) > 0;
+      if (link.inert !== scrolled) link.inert = scrolled;
+    };
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    main?.addEventListener("scroll", sync, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", sync);
+      main?.removeEventListener("scroll", sync);
+    };
+  }, [stage]);
   useEffect(() => {
     if (stage !== "intro" && document.activeElement === document.body)
       heading.current?.focus({ preventScroll: true });
@@ -120,25 +137,6 @@ export function Instructions() {
               </svg>
               Try demo mode
             </button>
-            <a
-              className="guide-link"
-              href="#guides"
-              aria-label="Scroll to controller guides"
-            >
-              <svg
-                aria-hidden="true"
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 4v16m-7-7 7 7 7-7" />
-              </svg>
-            </a>
           </>
         )}
         {demo && test && ["rotate", "trigger", "motion"].includes(stage) && (
@@ -184,6 +182,28 @@ export function Instructions() {
         )}
         {stage === "result" && <Results />}
       </section>
+      {stage === "connect" && (
+        <a
+          ref={guideLink}
+          className="guide-link"
+          href="#guides"
+          aria-label="Scroll to controller guides"
+        >
+          <svg
+            aria-hidden="true"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 4v16m-7-7 7 7 7-7" />
+          </svg>
+        </a>
+      )}
       {test && (
         <div className="actions">
           <button onClick={retry}>
