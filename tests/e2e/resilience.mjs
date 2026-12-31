@@ -40,7 +40,9 @@ await runBrowser(async (browser, url) => {
     );
   await checkSpacing();
   await button("Cross").click();
-  await page.getByRole("heading", { name: "Press ○", exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: "Press Circle", exact: true })
+    .waitFor();
   await page.screenshot({ path: "tests/shots/flat.png", fullPage: true });
   assert.ok(
     await page.evaluate(
@@ -61,9 +63,11 @@ await runBrowser(async (browser, url) => {
         .loseContext(),
     );
   await page.getByText(/Graphics connection lost/).waitFor();
-  await page.getByRole("heading", { name: "Press ○", exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: "Press Circle", exact: true })
+    .waitFor();
   await page.keyboard.press("Space");
-  await page.getByText("Press △", { exact: true }).waitFor();
+  await page.getByText("Press Triangle", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await button("Xbox").click();
   await button("Try demo mode").click();
@@ -97,7 +101,7 @@ await runBrowser(async (browser, url) => {
     });
   });
   await page.getByLabel("Choose controller").selectOption("0");
-  await page.getByRole("heading", { name: "Press × to begin" }).waitFor();
+  await page.getByRole("heading", { name: "Press Cross to begin" }).waitFor();
   await page.getByLabel("Switch controller").selectOption("1");
   await page.getByRole("heading", { name: "Press A to begin" }).waitFor();
   const sample = async (value) =>

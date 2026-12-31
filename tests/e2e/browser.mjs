@@ -39,12 +39,16 @@ await runBrowser(async (browser, url) => {
     for (let i = 0; i < 16; i++) {
       const before = await heading();
       if (!i) {
-        assert.equal(before, xbox ? "Press A to begin" : "Press × to begin");
+        assert.equal(
+          before,
+          xbox ? "Press A to begin" : "Press Cross to begin",
+        );
         await shot("first");
       }
       if (!xbox && i === 4) {
         assert.equal(before, "Press ↑");
-        await page.waitForTimeout(1700);
+        await page.locator('canvas[data-focused-button="12"]').waitFor();
+        assert.equal(await page.evaluate(() => window.scrollY), 0);
         await shot("dpad-up");
         assert.deepEqual(errors, []);
         const { width, height } = page.viewportSize();

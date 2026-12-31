@@ -75,7 +75,7 @@ it("hot-plug, exit, device switch and unknown mapping handling", () => {
   devices = [x, ds];
   frame();
   choose(1);
-  expect(state().title).toBe("Press × to begin");
+  expect(state().title).toBe("Press Cross to begin");
   choose(0);
   expect(state().selected).toBe(2);
   devices = [ds];
@@ -104,6 +104,15 @@ for (const key of ["dualsense", "xbox"] as Layout[]) {
         bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString(),
       );
       expect(g.extensionsRequired).toContain("EXT_meshopt_compression");
+      const nodeNames = g.nodes.map((node: { name: string }) => node.name);
+      expect(nodeNames).not.toContainEqual(
+        expect.stringMatching(/Nexus mark|inlay/i),
+      );
+      expect(
+        nodeNames.filter((name: string) => name.startsWith("Position arc")),
+      ).toHaveLength(4);
+      expect(nodeNames).toContain("Home crest");
+      expect(profile.prompts[16]).toBe(xbox ? "Guide" : "Home");
       // Exercise the shipped geometry, normals, material assignments and
       // hierarchy. Browser QA covers image decoding with real WebGL textures.
       const { scene } = await new GLTFLoader()
@@ -148,7 +157,7 @@ for (const key of ["dualsense", "xbox"] as Layout[]) {
       expect(Math.abs(rig.targets[10].z - rig.targets[11].z) > 1).toBe(xbox);
       // Ray hits on batched glyphs must still resolve to the moving cap.
       scene.updateMatrixWorld(true);
-      for (const i of [0, 1, 2, 3, 10, 11, 12, 13, 14, 15]) {
+      for (const i of [0, 1, 2, 3, 10, 11, 12, 13, 14, 15, 16]) {
         const target = rig.targets[i];
         const ray = new T.Raycaster(
           new T.Vector3(target.x, 6, target.z),
@@ -199,7 +208,12 @@ for (const key of ["dualsense", "xbox"] as Layout[]) {
       expect(seen.slice(0, 4)).toEqual(
         xbox
           ? ["Press A to begin", "Press B", "Press Y", "Press X"]
-          : ["Press × to begin", "Press ○", "Press △", "Press □"],
+          : [
+              "Press Cross to begin",
+              "Press Circle",
+              "Press Triangle",
+              "Press Square",
+            ],
       );
       expect(seen[8]).toBe(xbox ? "Press LB" : "Press L1");
       expect(seen.slice(-2)).toEqual(

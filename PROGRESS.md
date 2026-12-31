@@ -52,3 +52,39 @@ Vite still flags the lazy 3D chunk at 334.58 kB gzip. The short switching run en
 - All 213 lockfile package entries excluding the root supplied license metadata, including 31 runtime entries. Vite emits THIRD-PARTY-NOTICES.md. Check GSAP terms and attribution coverage before release. Some packages provide only a license identifier or link in the generated file.
 - Chrome reported zero gamepads and macOS inventory exposed no matching controllers. DualSense USB, DualSense Bluetooth, Xbox USB and Xbox Bluetooth remain unverified. Simulations and synthetic packets cannot establish motor behavior, reserved button exposure, identity or sensor accuracy.
 - Hold release for physical checks, staging HTTPS and cache validation, cross-browser and lower-powered device testing, and human review. No commit, push or deployment was performed.
+
+## 2026-12-31 · Production preparation
+
+Reviewed main at dba9b83, the working tree and [GitHub run 4](https://github.com/Manish81520/Padcheck/actions/runs/52794847732). The failed assertion waited for “Press ↑” to disappear after a fixed delay and a pointer click. The log cannot distinguish a moving target from a missed sample. The camera now advances its own GSAP tween by elapsed time, the browser regression waits for the focused D-pad before the real click and demo taps survive a late first frame. A new unit case covers the resulting press, release and reset. Hardware evidence paths are unchanged. Preserved the existing uncommitted sleep-aware timeout, wake recovery and tests.
+
+### Local release gates
+
+- Clean install with npm 12.2.3 and Node 26.5.1, lint, Prettier, typecheck, 13 unit and 28 integration tests passed. Both full and runtime-only npm audits reported zero known vulnerabilities. The lockfile contained 213 registry entries with integrity metadata. A limited tracked-text search for common secret patterns found no hits. This does not cover history or guarantee absence of secrets.
+- Workflow actions pinned to verified release SHAs, checkout credential persistence disabled, npm pinned explicitly after the hosted log showed 11.17.0. No push or remote CI rerun. Both Render YAML documents parsed and validated locally against Render's public JSON Schema with optional format validation disabled. No Render API or deployment invoked.
+- Chromium passed both 3D demo workflows, normal-motion D-pad click, report download and simulation isolation, keyboard, 320px fallback, unsupported input, synthetic switching and disconnect, blocked model, texture failure, context loss, simulated hidden/wake, deliberate 2D and retry, delayed decoding, reduced motion and cached switching. No physical controllers were present.
+- Local preview checks covered no-JavaScript content and legal navigation, keyboard guide access, no-WebGL resource requests, 404s, headers, caching and MIME types. Staging omits discovery URLs and uses noindex. Production smoke builds used a reserved test origin outside the published directory to verify canonical and social links, structured data, robots and the six-entry sitemap. Vite still warns about the lazy scene chunk (about 333 kB gzip). The regular JS entry is about 84 kB gzip. No new application dependencies, model changes, analytics or database.
+- Render and application settings, browser and hardware acceptance, incident response and indexing checks are in [RELEASE.md](RELEASE.md). Review drafts, operator identity, rights, contact and service-provider terms before approval. Bundled notices include the meshoptimizer decoder, GSAP header and upstream MIT attributions. Confirm maath attribution against the historical version, as its npm tarball lacks license text and the available upstream notice is newer.
+
+### Local performance
+
+Local Chrome 159 on Apple M5, normal motion. A 1280 × 800 DPR 2 profile measured 60 FPS and 17 ms p95 frame intervals during intro, connection, three layout round trips and diagnostic close-up. Approximate JS heap after each pair was 24, 22 and 26 MB. This short profile predates the static first-paint emblem and does not measure GPU memory or establish long-term stability.
+
+Lighthouse 13.9.1, mobile simulation on a local production fixture. The initial tester sample scored 59 performance with 3.7 s LCP. The final build preloads the local logo, displays the cinematic emblem in initial HTML and leaves the original trail drawing intact. Final sample scores are shown below. Runs vary with machine load and simulated throttling. These figures do not predict the live CDN.
+
+| Page | Performance | Accessibility | Best practices | SEO | LCP | CLS | TBT |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tester | 95 | 100 | 100 | 100 | 2.3 s | 0 | 190 ms |
+| Stick drift guide | 100 | 100 | 100 | 100 | 0.8 s | 0 | 0 ms |
+
+Separate Playwright lab, localhost without network throttling, DPR 2, desktop 1280 × 800 or emulated mobile 390 × 844 with 4× CPU slowdown. Warm means another navigation in the same browser context. Scene ready measures the first lit controller before the cinematic introduction finishes. Transfer is the sum of resource timing entries, excluding the HTML document. LCP observed the loader image.
+
+| Profile | Scene ready | LCP | CLS | Longest sampled interaction | Resources | JS heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop cold | 858 ms | 92 ms | 0.0004 | 48 ms | 2486 KiB | 13 MB |
+| Desktop warm | 846 ms | 60 ms | 0.0003 | 48 ms | 1 KiB | 39 MB |
+| Mobile cold | 1007 ms | 148 ms | 0.0012 | 56 ms | 2486 KiB | 12 MB |
+| Mobile warm | 894 ms | 88 ms | 0.0012 | 48 ms | 1 KiB | 31 MB |
+
+Event Timing sampled demo start and Space only. Neither this proxy nor Lighthouse TBT establishes field INP. The LCP ≤2.5 s, INP ≤200 ms and CLS ≤0.1 goals need field data. Heap snapshots are sensitive to GC. Check sustained use on physical mobile devices.
+
+**Release held.** Await human approval, legal review, real origin, protected-branch CI, staging and production edge checks, monitoring setup, indexing verification and physical USB/Bluetooth matrix. No commit, push or deployment.

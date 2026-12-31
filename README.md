@@ -31,13 +31,16 @@ npm run typecheck
 npm run test:unit
 npm run test:integration
 npm run build
+npm run check:site
 npx playwright install chromium
 npm run qa
-npm run profile
+PADCHECK_CHANNEL=chrome npm run profile
+PADCHECK_CHANNEL=chrome npm run measure
+npm audit --omit=dev
 npm audit
 ```
 
-The browser scripts launch and stop a local Vite production preview with the shared security headers in `dist/_headers`. Set `PADCHECK_CHANNEL=chrome` for an installed Chrome. Captures go to ignored `tests/shots/`. The profile uses normal motion, 1280 × 800 at device scale 2 and three Xbox/DualSense round trips. The regression suite uses reduced motion and checks downloads, retry, context loss, keyboard control and a narrow viewport. Browser fixtures and Playwright demos cannot verify motors, USB report formats or wireless behavior. See PROGRESS.md for measured results.
+The browser scripts launch and stop a local Vite production preview with the shared header rules from `scripts/host.mjs`. Set `PADCHECK_CHANNEL=chrome` for an installed Chrome. Captures go to ignored `tests/shots/`. The profile uses normal motion, 1280 × 800 at device scale 2 and three Xbox/DualSense round trips. The regression suite exercises normal and reduced motion and checks downloads, retry, context loss, keyboard control and a narrow viewport. Browser fixtures and Playwright demos cannot verify motors, USB report formats or wireless behavior. See PROGRESS.md for measured results.
 
 ## Code layout
 
@@ -58,15 +61,19 @@ The browser scripts launch and stop a local Vite production preview with the sha
 
 A missing Gamepad API leaves demo mode available. Missing WebGL 2, a model error or graphics context loss selects 2D. Rumble requires a usable actuator. An explicitly empty effects list disables it. The USB chooser filters for Sony 054c/0ce6 and requires a single visible gamepad. The browser cannot prove that an HID handle and a Gamepad index represent the same physical unit. Keep other units disconnected during motion tests.
 
-## Static release and rollback
+## Static site and release
 
-1. Use a clean checkout and the verification steps above. Retain the built `dist/` directory with its revision and checksum. Serve its contents at the origin root over HTTPS, with HTTP redirected to HTTPS. No application server or environment secrets are required.
-2. Apply `public/_headers` on a host supporting that format or translate the rules into the host configuration. The global policy allows local scripts and Meshopt WebAssembly, inline styles for animated elements, and local blob images. Restrict [Gamepad](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/gamepad) and [HID](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/hid) to the same origin. See [script policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src). Revalidate HTML and unversioned GLBs. Only hashed assets receive immutable caching.
-3. Smoke-test staging in a fresh browser. Check HTTPS, response headers, correct MIME types, both GLBs, console errors, cold and warm loads, normal and reduced motion, keyboard focus, 200% zoom, a narrow display, blocked model and retry. Check report download and confirm no outbound telemetry. Reports stay in memory until downloaded and may include the browser device identifier. Review before sharing. HID access requires explicit user action and can be revoked in browser site settings.
-4. For each controller on USB and Bluetooth record OS, browser, firmware, button mapping, sticks, drift, triggers, confirmed rumble, unsupported features and reconnect behavior. Try motion permission denial and acceptance on USB DualSense. Verify switching, cancellation and clearing evidence. Record physical results separately from fixtures.
-5. After human approval, publish the complete artifact atomically. If smoke tests regress, restore the previous artifact and matching header configuration, invalidate cached HTML and model paths, then repeat the smoke test with cold and warm caches. Keep the previous hashed assets available for open tabs.
+The tester stays in React and Three.js. Vite emits the home instructions, a standalone FAQ, PS5 and Xbox guides, stick drift methodology, draft terms, privacy policy and 404 page as plain HTML. See `scripts/pages.mjs`, `scripts/policies.mjs` and `scripts/site.mjs`. Guides and legal pages require no JavaScript or device access. The tester imports the scene lazily and requests only the selected GLB. The 2D fallback keeps the same session engine.
 
-Review the generated third-party notices and the [GSAP standard license](https://gsap.com/standard-license) before distribution. The Exo 2 font carries OFL-1.1. License metadata checks do not establish legal clearance.
+**Release is on hold.** See [RELEASE.md](RELEASE.md) for Render steps, legal review, manual approvals, device checks, security, indexing, monitoring and rollback. Use the separate `render.yaml` staging and `render.production.yaml` production Blueprints. Run `npm run render:config` after changing the shared header rules or tool pins. No catch-all SPA rewrite.
+
+- A default build is a noindex staging artifact without a sitemap. For a production build, export `SITE_URL` as the approved HTTPS origin and run `SITE_STAGE=production npm run build`. The build emits absolute canonicals, social image URLs and the production sitemap. No production domain is configured in source.
+- `npm run check:site` checks the generated host files and builds a reserved production fixture in memory. `npm run qa` also tests no-JavaScript navigation, unknown paths, MIME, cache and security policies on the local preview.
+- `npm run measure` samples cold and warm loads, JS heap and interaction timings in desktop and CPU-throttled mobile Chromium. These are local lab observations. See [PROGRESS.md](PROGRESS.md) for the current run and remaining checks.
+
+### Latest local verification · 2026-12-31
+
+Lint, formatting, typecheck, 41 tests, build, site checks and Chromium workflows passed. Both npm audits returned zero known vulnerabilities. Mobile Lighthouse on the local production fixture measured 2.3 s LCP and zero CLS for the tester, with scores of 95 performance and 100 for accessibility, best practices and SEO. Live INP, Render delivery, hosted CI and physical controllers are unverified.
 
 ## Source
 
@@ -74,7 +81,7 @@ The Blender scripts are reproducible construction tools. Run build.py only in a 
 
 ## DualSense and Xbox
 
-Use the selector above the model to change the demo layout. The Xbox shell represents the Series X|S wireless controller. Xbox One, 360 and compatible standard XInput pads use that visual layout for shared controls. The two projects are **blender/PadCheck.blend** and **blender/PadCheck-Xbox.blend**. Start with either file at frame 96. Model proportions are visual estimates, with the original black and gold art direction on both.
+Use the selector above the model to change the demo layout. The Xbox shell represents the Series X|S wireless controller. Xbox One, 360 and compatible standard XInput pads use that visual layout for shared controls. The two projects are **blender/PadCheck.blend** and **blender/PadCheck-Xbox.blend**. Start with either file at frame 96. Model proportions are visual estimates, with the original black and gold art direction on both. The models use a house icon and four gold position markers. Each arc faces the outer edge of its button cluster. Plain-text prompts identify the physical controls. Keep the existing rig node names when revising these markings.
 
 A single recognized device starts automatically. With multiple controllers, choose the device by its browser name. Choosing another device starts a fresh run. If a browser conceals the identity, choose the layout first and select the connected device. Nonstandard mappings are flagged and excluded. OS-reserved inputs may still require Skip. The optional eighteenth slot is interpreted as Share or Touchpad click only for a recognized family. This is browser-dependent. Guide/Home may be intercepted. Xbox skips the DualSense-only motion path. Standard dual rumble requires a browser vibration actuator and user initiation.
 

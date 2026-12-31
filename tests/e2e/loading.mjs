@@ -29,6 +29,16 @@ await runBrowser(async (browser, url) => {
     };
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const setHidden = (hidden) =>
+    page.evaluate((value) => {
+      if (value)
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          value,
+        });
+      else delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
   const meter = page.getByRole("progressbar");
   const shot = (name) =>
     page.screenshot({ path: "tests/shots/load-" + name + ".png" });
@@ -93,20 +103,44 @@ await runBrowser(async (browser, url) => {
   assert.deepEqual(count, { dualsense: 1, xbox: 1 });
   assert.deepEqual(errors, []);
   assert.equal(await page.locator(".flatpad").count(), 0);
-  await page
-    .locator(".world canvas")
-    .evaluate((canvas) =>
-      canvas
-        .getContext("webgl2")
-        .getExtension("WEBGL_lose_context")
-        .loseContext(),
-    );
+  const loseGraphics = () =>
+    page
+      .locator(".world canvas")
+      .evaluate((canvas) =>
+        canvas
+          .getContext("webgl2")
+          .getExtension("WEBGL_lose_context")
+          .loseContext(),
+      );
+  await loseGraphics();
   await page.getByText(/Graphics connection lost/).waitFor();
   await button("Retry 3D").click();
   await page
     .locator(".loading-scene,.display-status")
     .waitFor({ state: "detached" });
   assert.deepEqual(count, { dualsense: 1, xbox: 1 });
+  await button("Try demo mode").click();
+  await page.keyboard.press("Space");
+  const second = page.getByRole("heading", { name: "Press B", exact: true });
+  await second.waitFor();
+  await setHidden(true);
+  await loseGraphics();
+  await page.getByText(/Graphics connection lost/).waitFor();
+  await setHidden(false);
+  await page.locator(".world canvas").waitFor();
+  await page
+    .locator(".loading-scene,.display-status")
+    .waitFor({ state: "detached" });
+  await second.waitFor();
+  assert.deepEqual(count, { dualsense: 1, xbox: 1 });
+  console.log("PASS automatic graphics recovery on wake at the same demo step");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await button("Use 2D").click();
+  await setHidden(true);
+  await setHidden(false);
+  await page.getByText(/2D selected/).waitFor();
+  assert.equal(await page.locator(".flatpad").count(), 1);
   await page.addInitScript(() => {
     window.broken = true;
   });
