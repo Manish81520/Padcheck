@@ -120,6 +120,25 @@ export function Instructions() {
               </svg>
               Try demo mode
             </button>
+            <a
+              className="guide-link"
+              href="#guides"
+              aria-label="Scroll to controller guides"
+            >
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 4v16m-7-7 7 7 7-7" />
+              </svg>
+            </a>
           </>
         )}
         {demo && test && ["rotate", "trigger", "motion"].includes(stage) && (

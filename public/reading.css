@@ -43,17 +43,14 @@ body {
 .reading li::marker {
   color: #f7d794;
 }
-.reading a,
-.tester-links a {
+.reading a {
   color: #f7d794;
   text-underline-offset: 0.25em;
 }
-.reading a:hover,
-.tester-links a:hover {
+.reading a:hover {
   color: #fff2cf;
 }
-.reading a:focus-visible,
-.tester-links a:focus-visible {
+.reading a:focus-visible {
   outline: 2px solid #ffe8b0;
   outline-offset: 4px;
 }

@@ -30,15 +30,8 @@ function App() {
     >
       <Display />
       <header>
-        <div className="header-start">
-          <div className="brand">
-            <Mark alt="Gamepad X-Ray" />
-          </div>
-          {s.stage === "connect" && (
-            <nav className="tester-links" aria-label="Information">
-              <a href="#guides">Guides</a>
-            </nav>
-          )}
+        <div className="brand">
+          <Mark alt="Gamepad X-Ray" />
         </div>
         <div className="tools">
           <button
