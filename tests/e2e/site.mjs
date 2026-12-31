@@ -118,8 +118,11 @@ await runBrowser(async (browser, url) => {
   const resources = [];
   live.on("request", (req) => resources.push(req.url()));
   await live.goto(url);
-  const guides = live.locator('header a[href="#guides"]');
+  const guides = live.getByRole("link", {
+    name: "Scroll to controller guides",
+  });
   await guides.waitFor();
+  assert.equal(await live.locator('header a[href="#guides"]').count(), 0);
   for (const [width, height] of [
     [320, 480],
     [390, 844],
@@ -130,12 +133,25 @@ await runBrowser(async (browser, url) => {
     [1440, 900],
   ]) {
     await live.setViewportSize({ width, height });
+    await live.evaluate(() => window.scrollTo(0, 0));
+    // On short screens the connection controls extend below the fold.
+    if (height <= 550)
+      await guides.evaluate((el) => el.scrollIntoView({ block: "center" }));
     assert(
       await guides.evaluate((el) => {
         const rect = el.getBoundingClientRect();
-        return [rect.left + 1, rect.right - 1].every(
-          (x) =>
-            document.elementFromPoint(x, rect.top + rect.height / 2) === el,
+        const demo = document.querySelector(".demo").getBoundingClientRect();
+        return (
+          rect.top > demo.bottom &&
+          rect.bottom <= innerHeight &&
+          rect.width >= 44 &&
+          rect.height >= 44 &&
+          el.contains(
+            document.elementFromPoint(
+              innerWidth / 2,
+              rect.top + rect.height / 2,
+            ),
+          )
         );
       }),
       "Guides at " + width,
