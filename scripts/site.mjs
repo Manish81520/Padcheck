@@ -74,7 +74,7 @@ export function documents(origin) {
  <link rel="icon" href="/gamepad-x-ray.svg"><link rel="stylesheet" href="/reading.css">
  ${metadata(origin, slug, page)}</head>
  <body><main class="reading">
- <a class="wordmark" href="/"><img src="/gamepad-x-ray.svg" alt="" width="42" height="30">Gamepad X-Ray</a>
+ <a class="wordmark" href="/"><img src="/gamepad-x-ray.svg" alt="" width="36" height="44">Gamepad X-Ray</a>
  <h1>${page.title}</h1>${page.body}</main>${footer}</body></html>`,
     );
   }
@@ -124,15 +124,19 @@ export function site() {
       server.middlewares.use(previewHeaders);
     },
     writeBundle({ dir }) {
-      // These npm tarballs omit license files. Keep the upstream notices
-      // alongside the shared MIT terms, including Three's embedded decoder.
+      // Vite's JS license inventory misses CSS imports and embedded notices.
       const gsap = readFileSync("node_modules/gsap/gsap-core.js", "utf8").match(
         /\/\*!.*?\*\//s,
       )?.[0];
       if (!gsap) throw Error("Check the GSAP notice before distributing");
       appendFileSync(
         dir + "/THIRD-PARTY-NOTICES.md",
-        "\n## GSAP notice\n\n" +
+        "\n## Exo 2 (@fontsource-variable/exo-2)\n\n" +
+          readFileSync(
+            "node_modules/@fontsource-variable/exo-2/LICENSE",
+            "utf8",
+          ) +
+          "\n\n## GSAP notice\n\n" +
           gsap +
           "\n\n" +
           "## Additional MIT notices\n\n" +

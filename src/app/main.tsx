@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { useEffect } from "react";
 import { Display } from "../features/Display";
 import { useSession, set } from "./session";
-import "@fontsource-variable/exo-2";
 import "../styles/app.css";
 import { run, connect } from "./session";
 import { audio } from "../shared/cues";

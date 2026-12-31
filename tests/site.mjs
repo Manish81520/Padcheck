@@ -29,6 +29,7 @@ if (process.env.SITE_STAGE !== "production") {
 for (const file of readdirSync("dist/assets"))
   assert.match(file, /-[\w-]{8}\.[a-z0-9]+$/i);
 assert.match(local("THIRD-PARTY-NOTICES.md"), /meshoptimizer decoder/);
+assert.match(local("THIRD-PARTY-NOTICES.md"), /Exo 2 Project Authors/);
 assert.match(local("404.html"), /noindex,follow/);
 // Rebuild production in memory only. No fixture host in the publish directory.
 process.env.SITE_STAGE = "production";

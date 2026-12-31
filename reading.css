@@ -1,10 +1,14 @@
+@import "@fontsource-variable/exo-2";
+
+:root {
+  font-family: "Exo 2 Variable", sans-serif;
+}
 body {
   background: #030303;
   margin: 0;
   color: #f5f1e8;
 }
 .reading {
-  font-family: system-ui, sans-serif;
   box-sizing: border-box;
   margin: auto;
   width: min(100%, 48rem);
