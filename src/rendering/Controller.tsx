@@ -38,6 +38,14 @@ export function Controller({
   const serial = useSession((s) => s.serial),
     reduced = useSession((s) => s.reduced);
   const [quality, adjust] = useState(2);
+  const wide = size.width > 700;
+  const bloom = wide && quality === 2;
+  // The composer uses NoToneMapping and restores Fiber's ACES default on
+  // unmount. Match the desktop base image when dropping the bloom pass.
+  useEffect(() => {
+    if (!bloom)
+      gl.toneMapping = wide ? T.NoToneMapping : T.ACESFilmicToneMapping;
+  }, [gl, wide, bloom]);
   const fx = useMemo(() => ({ clock: 0, reveal: 0 }), []);
   const perf = useMemo(() => new QualityBudget(), []);
   useEffect(
@@ -220,7 +228,7 @@ export function Controller({
         </group>
       </group>
       <GoldenParticles fx={fx} quality={quality} />
-      {size.width > 700 && quality === 2 && (
+      {bloom && (
         <EffectComposer multisampling={window.devicePixelRatio > 1 ? 2 : 4}>
           <Bloom
             mipmapBlur
