@@ -1,16 +1,57 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
-  Permissions-Policy: gamepad=(self), hid=(self), camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; frame-src 'none'
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: gamepad=(self), hid=(self), camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
 
 /
   Cache-Control: no-cache
 
-/index.html
+/*.html
+  Cache-Control: no-cache
+
+/ps5-controller-test
+  Cache-Control: no-cache
+
+/xbox-controller-test
+  Cache-Control: no-cache
+
+/stick-drift-test
+  Cache-Control: no-cache
+
+/faq
+  Cache-Control: no-cache
+
+/terms
+  Cache-Control: no-cache
+
+/privacy
   Cache-Control: no-cache
 
 /models/*
+  Cache-Control: no-cache
+
+/textures/*
+  Cache-Control: no-cache
+
+/*.css
+  Cache-Control: no-cache
+
+/*.svg
+  Cache-Control: no-cache
+
+/*.png
+  Cache-Control: no-cache
+
+/*.txt
+  Cache-Control: no-cache
+
+/*.xml
+  Cache-Control: no-cache
+
+/*.md
   Cache-Control: no-cache
 
 /assets/*

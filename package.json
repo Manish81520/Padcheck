@@ -7,15 +7,18 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "qa": "node tests/e2e/browser.mjs && node tests/e2e/resilience.mjs && node tests/e2e/loading.mjs",
+    "qa": "node tests/e2e/browser.mjs && node tests/e2e/resilience.mjs && node tests/e2e/loading.mjs && node tests/e2e/site.mjs",
     "pack:models": "node scripts/pack.mjs",
     "lint": "eslint src tests scripts eslint.config.mjs vite.config.mjs",
-    "format": "prettier --write src tests scripts index.html package.json tsconfig.json eslint.config.mjs vite.config.mjs .github/workflows",
-    "format:check": "prettier --check src tests scripts index.html package.json tsconfig.json eslint.config.mjs vite.config.mjs .github/workflows",
+    "format": "prettier --write src tests scripts index.html package.json tsconfig.json eslint.config.mjs vite.config.mjs .github/workflows public/reading.css",
+    "format:check": "prettier --check src tests scripts index.html package.json tsconfig.json eslint.config.mjs vite.config.mjs .github/workflows public/reading.css",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
-    "profile": "node tests/e2e/profile.mjs"
+    "profile": "node tests/e2e/profile.mjs",
+    "render:config": "node scripts/render.mjs",
+    "check:site": "node scripts/render.mjs --check && node tests/site.mjs",
+    "measure": "node tests/e2e/measure.mjs"
   },
   "dependencies": {
     "@fontsource-variable/exo-2": "6.0.1",
