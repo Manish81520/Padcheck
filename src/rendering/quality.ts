@@ -4,8 +4,8 @@ export class QualityBudget {
   private elapsed = 0;
   private frames = 0;
   private healthy = 0;
-  sample(delta: number, hidden: boolean) {
-    if (hidden || delta > 1 || delta <= 0) {
+  sample(delta: number, paused: boolean) {
+    if (paused || delta > 1 || delta <= 0) {
       this.frames = this.elapsed = this.healthy = 0;
       return this.level;
     }

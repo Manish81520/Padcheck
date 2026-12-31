@@ -5,6 +5,7 @@ import { Propagation } from "./Propagation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { RenderWarmup } from "./renderWarmup";
+import { FramePacer } from "./framePacer";
 import { QualityBudget } from "./quality";
 import * as T from "three";
 import { CameraDirector } from "./CameraDirector";
@@ -28,7 +29,7 @@ export function Controller({
   const { names } = layouts[layout];
   const rig = bindRig(scene, layout);
   const { leds } = rig;
-  const { gl, camera, size, setDpr, scene: glScene } = useThree();
+  const { gl, camera, size, setDpr, invalidate, scene: glScene } = useThree();
   const group = useRef<T.Group>(null!),
     swing = useRef<T.Group>(null!),
     spot = useRef<T.PointLight>(null!),
@@ -49,18 +50,41 @@ export function Controller({
   }, [gl, wide, bloom]);
   const fx = useMemo(() => ({ clock: 0, reveal: 0 }), []);
   const perf = useMemo(() => new QualityBudget(), []);
+  const pacer = useMemo(() => new FramePacer(invalidate), [invalidate]);
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const pointer = () => {
+      const s = state();
+      if (s.stage === "connect" && !s.reduced) pacer.wake();
+    };
+    const visibility = () => (document.hidden ? pacer.stop() : pacer.wake());
+    const observer = new IntersectionObserver(([entry]) => {
+      pacer.visible = entry.isIntersecting;
+      if (pacer.visible) pacer.wake();
+    });
+    observer.observe(canvas);
+    canvas.addEventListener("pointermove", pointer);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      observer.disconnect();
+      canvas.removeEventListener("pointermove", pointer);
+      document.removeEventListener("visibilitychange", visibility);
+      pacer.stop();
+    };
+  }, [gl, pacer]);
   useEffect(
     () => setDpr(Math.min(window.devicePixelRatio, [0.8, 1, 1.5][quality])),
     [quality, setDpr, size.width],
   );
   useEffect(() => {
+    pacer.wake();
     delete gl.domElement.dataset.focusedButton;
     pendingFocus.current = state().stage === "button" ? state().focus : null;
     director.move(group.current, rig, camera as T.PerspectiveCamera);
     return () => {
       director.transition?.kill();
     };
-  }, [serial, reduced, rig]);
+  }, [serial, reduced, rig, pacer]);
   const ready = useRef({ onReady, onFailure });
   ready.current = { onReady, onFailure };
   // This scene requires WebGL 2. Unsupported contexts use the 2D view.
@@ -213,9 +237,12 @@ export function Controller({
       (fly ? 7 : show ? breathe * 2.6 : 0) +
       Math.max(0, 1 - pulse * 1.6) * 32 +
       raw.beat * 22;
-    // Ignore the initial upload and shader compilation when measuring playback.
+    const measure = pacer.next(
+      live.current && s.stage === "connect" && p === 1,
+      reduced,
+    );
     if (!live.current) return;
-    const next = perf.sample(delta, document.hidden);
+    const next = perf.sample(delta, !measure);
     if (next !== quality) adjust(next);
   });
   return (

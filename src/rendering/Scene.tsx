@@ -68,7 +68,7 @@ export default function Scene({ layout, onError, onProgress }: Props) {
   return (
     <div ref={host} style={{ height: "100%" }}>
       <Canvas
-        frameloop={scene ? "always" : "demand"}
+        frameloop="demand"
         dpr={[1, 1.5]}
         camera={{ position: [0, 0, 40], near: 0.2, far: 120, fov: 31 }}
         gl={{ antialias: true, alpha: true }}
